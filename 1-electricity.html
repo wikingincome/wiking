@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1-Электричество — Реестр техприсоединения</title>
+<style>
+
+:root{
+  --ground:#e3e8e3;--paper:#f1f3ef;--card:#ffffff;--ink:#16222b;--dim:#5d6b6f;--line:#d3dbd4;
+  --accent:#2f6b52;--soft:#e3ece5;--mark:#a8632b;--marksoft:#f6ead9;--thsoft:#eef2ee;--on:#ffffff;--warn:#a33b2b;--warnsoft:#fbeae8;--ok:#256847;--oksoft:#e2f2e9;--info:#2c5d8a;--infosoft:#e2ecf5;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0c1210;--paper:#111816;--card:#18211e;--ink:#e2e9e5;--dim:#98a7a1;--line:#2c3934;
+  --accent:#74b898;--soft:#20302a;--mark:#de975c;--marksoft:#3b2c1d;--thsoft:#1d2a25;--on:#0f1512;--warn:#ef8a78;--warnsoft:#3b1d19;--ok:#6ec99b;--oksoft:#1a3327;--info:#8db8e3;--infosoft:#1c2a38;color-scheme:dark
+}}
+:root[data-theme="dark"]{
+  --ground:#0c1210;--paper:#111816;--card:#18211e;--ink:#e2e9e5;--dim:#98a7a1;--line:#2c3934;
+  --accent:#74b898;--soft:#20302a;--mark:#de975c;--marksoft:#3b2c1d;--thsoft:#1d2a25;--on:#0f1512;--warn:#ef8a78;--warnsoft:#3b1d19;--ok:#6ec99b;--oksoft:#1a3327;--info:#8db8e3;--infosoft:#1c2a38;color-scheme:dark
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:none;text-size-adjust:none}
+body{
+  margin:0;background:var(--ground);color:var(--ink);font-size:9pt;line-height:1.38;
+  font-family:"IBM Plex Sans",ui-sans-serif,"Segoe UI",Roboto,sans-serif;
+  font-variant-numeric:tabular-nums lining-nums;
+  padding:12px 16px 20px;
+}
+.toolbar{
+  max-width:210mm;margin:0 auto 10px;display:flex;justify-content:space-between;align-items:center;
+  gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:4px;
+  padding:7px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06);
+}
+.tb-status{display:flex;align-items:center;gap:8px;font-size:8.5pt;color:var(--dim);min-width:0}
+.tb-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+.tb-dot.ok{background:var(--ok)}
+.tb-dot.loading{background:var(--mark);animation:pulse 1s infinite ease-in-out}
+.tb-dot.err{background:var(--warn)}
+.tb-status.err{color:var(--warn)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.tb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{
+  appearance:none;border:1px solid var(--accent);background:var(--accent);color:var(--on);
+  font-family:inherit;font-size:8.5pt;font-weight:600;
+  padding:5px 12px;border-radius:3px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  line-height:1.2;transition:opacity .15s;
+}
+.btn:hover{opacity:.88}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.sec{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.sec:hover{background:var(--soft);opacity:1}
+.spin{display:inline-block}
+.btn.busy .spin{animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.page{overflow-x:hidden}
+.wrap{
+  width:210mm;min-height:297mm;margin:0 auto;padding:10mm 12mm 8mm;background:var(--card);
+  box-shadow:0 1px 3px rgba(0,0,0,.1);display:flex;flex-direction:column;
+}
+h1{
+  font-family:"Literata","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  font-size:17pt;margin:0 0 2px;font-weight:700;letter-spacing:-.01em;line-height:1.15;
+}
+.sobrano{margin:0 0 8px;font-size:8pt;color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.hero{
+  background:var(--paper);border:1px solid var(--line);border-radius:3px;
+  padding:8px 12px;margin-bottom:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+}
+.kpi b{
+  display:block;font-family:"Literata","Iowan Old Style",Georgia,serif;
+  font-size:13pt;font-weight:700;letter-spacing:-.02em;line-height:1.15;
+}
+.kpi span{display:block;color:var(--dim);font-size:7.4pt;margin-top:2px}
+.kpi.warn b{color:var(--warn)}
+.kpi.ok b{color:var(--ok)}
+.kpi.mark b{color:var(--mark)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px;align-items:center}
+.fchip{
+  border:1px solid var(--line);background:var(--paper);color:var(--ink);
+  font-size:7.6pt;padding:3px 8px;border-radius:3px;cursor:pointer;font-weight:500;
+}
+.fchip.active{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.fsearch{
+  margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  font-size:7.8pt;padding:3px 8px;border-radius:3px;width:175px;font-family:inherit;
+}
+table{width:100%;border-collapse:collapse;font-size:7.8pt;line-height:1.3;background:var(--card);border:1px solid var(--line)}
+th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{
+  font-size:6.8pt;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;
+  background:var(--thsoft);border-bottom:1.5px solid var(--line);
+}
+td.r,th.r{text-align:right;white-space:nowrap}
+td.n,.n{font-weight:700;white-space:nowrap}
+tr.sum td{font-weight:700;background:var(--soft);border-top:1.5px solid var(--accent);border-bottom:1.5px solid var(--accent)}
+tr:hover td{background:var(--thsoft)}
+td.empty-msg{text-align:center;color:var(--dim);padding:16px 8px;font-style:italic}
+.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:7.3pt;white-space:nowrap}
+.badge{
+  display:inline-block;padding:1px 5px;border-radius:2px;font-size:6.8pt;font-weight:600;white-space:normal;line-height:1.15;
+  background:var(--soft);color:var(--accent);
+}
+.badge.warn{background:var(--warnsoft);color:var(--warn)}
+.badge.mark{background:var(--marksoft);color:var(--mark)}
+.badge.ok{background:var(--oksoft);color:var(--ok)}
+.badge.info{background:var(--infosoft);color:var(--info)}
+.badge.dim{background:var(--paper);color:var(--dim);border:1px solid var(--line)}
+footer{
+  margin-top:auto;padding-top:8px;border-top:1px solid var(--line);
+  font-size:7.5pt;color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;
+}
+@media print{
+  :root, :root[data-theme="dark"]{
+    --ground:#ffffff !important;--paper:#ffffff !important;--card:#ffffff !important;--ink:#000000 !important;
+    --dim:#333333 !important;--line:#666666 !important;--accent:#000000 !important;--soft:#f2f2f2 !important;
+    --mark:#000000 !important;--marksoft:#f2f2f2 !important;--thsoft:#f2f2f2 !important;--on:#ffffff !important;
+    --warn:#000000 !important;--warnsoft:#f2f2f2 !important;--ok:#000000 !important;--oksoft:#f2f2f2 !important;
+    --info:#000000 !important;--infosoft:#f2f2f2 !important;color-scheme:light !important;
+  }
+  @page{size:A4;margin:10mm 10mm 10mm 12mm}
+  body{background:#ffffff !important;color:#000000 !important;padding:0 !important}
+  .toolbar,.filters,.nav-bar{display:none !important}
+  .wrap{width:100% !important;min-height:auto !important;margin:0 !important;padding:0 !important;box-shadow:none !important;zoom:1 !important;transform:none !important}
+  .hero,th,tr.sum td,.blk-head,.blk-hdr,.grand-total{background:#f2f2f2 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr{break-inside:avoid}
+}
+
+.blk-section{margin-bottom:14px}
+.blk-head{
+  display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;
+  padding:5px 8px;border-radius:3px 3px 0 0;border:1px solid var(--line);border-bottom:none;
+  background:var(--soft);
+}
+.blk-head.b2{background:var(--marksoft)}
+.blk-head.b3{background:var(--paper)}
+.blk-title{font-family:"Literata","Iowan Old Style",Georgia,serif;font-size:10.5pt;font-weight:700;color:var(--ink)}
+.blk-meta{font-size:7.5pt;color:var(--dim);font-weight:600}
+tr.plot-row{cursor:pointer;transition:background .12s}
+tr.plot-row:hover td{background:var(--thsoft)}
+tr.plot-row.open td{background:var(--soft);border-bottom-color:transparent}
+.caret{display:inline-block;width:10px;color:var(--accent);font-size:8pt;transition:transform .15s}
+tr.plot-row.open .caret{transform:rotate(90deg)}
+.doc-pill{display:inline-block;font-size:6.8pt;font-weight:600;color:var(--accent);background:var(--paper);border:1px solid var(--line);border-radius:2px;padding:0 4px}
+tr.plot-row.open .doc-pill{background:var(--accent);color:var(--on);border-color:var(--accent)}
+tr.det-row{display:none}
+tr.plot-row.open + tr.det-row{display:table-row}
+tr.det-row > td{padding:0 6px 8px 14px;background:var(--paper);border-bottom:1.5px solid var(--accent)}
+.det-box{background:var(--card);border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-top:2px}
+.det-hdr{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:var(--thsoft);border-bottom:1px solid var(--line);font-size:7.4pt;color:var(--dim)}
+.sub-tbl{width:100%;border:none;font-size:7.5pt;line-height:1.28}
+.sub-tbl th{font-size:6.5pt;padding:3px 6px;background:var(--paper);border-bottom:1px solid var(--line)}
+.sub-tbl td{padding:3px 6px;border-bottom:1px solid var(--line)}
+.sub-tbl tr:last-child td{border-bottom:none}
+.doc-file-tag{display:inline-block;font-size:6.6pt;font-weight:600;color:var(--ok);background:var(--oksoft);padding:1px 4px;border-radius:2px;white-space:nowrap}
+.grand-total{margin-top:4px;margin-bottom:10px;padding:6px 10px;border:1.5px solid var(--accent);background:var(--soft);border-radius:3px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:8.3pt;font-weight:700}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="tb-status" id="syncBox">
+    <span class="tb-dot" id="syncDot"></span>
+    <span id="syncText">Введите пароль для загрузки данных</span>
+  </div>
+  <div class="tb-actions">
+    <button type="button" class="btn sec" id="btnExpandAll" onclick="toggleAllPlots()">Раскрыть все документы</button>
+    <button type="button" class="btn" id="btnRefresh"><span class="spin">↻</span> Обновить из таблицы</button>
+    <button type="button" class="btn sec" onclick="window.print()">Печать / PDF</button>
+  </div>
+</div>
+
+<div class="page">
+  <div class="wrap">
+    <h1>Реестр документов по электричеству</h1>
+    <div class="sobrano">
+      <span>Нажмите на любую строку участка, чтобы раскрыть список документов по нему</span>
+      <span id="metaDate">Ожидает авторизации</span>
+    </div>
+
+    <div class="hero">
+      <div class="kpi"><b id="kpiTotal">—</b><span>Всего участков в реестре</span></div>
+      <div class="kpi"><b id="kpiCharged">—</b><span>Всего начислено по счетам</span></div>
+      <div class="kpi ok"><b id="kpiPaid">—</b><span>Всего оплачено по платёжкам</span></div>
+      <div class="kpi warn"><b id="kpiDebt">—</b><span>Общий долг за электричество</span></div>
+    </div>
+
+    <div class="filters">
+      <button type="button" class="fchip active" id="chipAll" onclick="setFilter('all',this)">Все участки</button>
+      <button type="button" class="fchip" onclick="setFilter('debt',this)">С долгом</button>
+      <button type="button" class="fchip" onclick="setFilter('len',this)">Ленэнерго</button>
+      <button type="button" class="fchip" onclick="setFilter('loesk',this)">ЛОЭСК / Суды</button>
+      <input type="text" class="fsearch" id="qSearch" placeholder="Поиск: участок, документ..." oninput="renderBlocks()">
+    </div>
+
+    <div class="blk-section">
+      <div class="blk-head b1">
+        <span class="blk-title">1. Непроданные участки (в продаже и инфраструктура)</span>
+        <span class="blk-meta" id="metaBlock1">—</span>
+      </div>
+      <table>
+        <thead><tr><th style="width:62px">Участок</th><th style="width:125px">Объект / Посёлок</th><th style="width:76px">Сеть / кВт</th><th>Договор и текущий статус</th><th class="r" style="width:86px">Начислено</th><th class="r" style="width:86px">Оплачено</th><th class="r" style="width:84px">Долг</th></tr></thead>
+        <tbody id="tbodyBlock1">
+          <tr><td colspan="7" class="empty-msg">Нажмите «Обновить из таблицы» и введите пароль для загрузки данных</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="blk-section">
+      <div class="blk-head b2">
+        <span class="blk-title">2. Нужно уточнить, продан или нет</span>
+        <span class="blk-meta" id="metaBlock2">—</span>
+      </div>
+      <table>
+        <thead><tr><th style="width:62px">Участок</th><th style="width:125px">Объект / Посёлок</th><th style="width:76px">Сеть / кВт</th><th>Договор и текущий статус</th><th class="r" style="width:86px">Начислено</th><th class="r" style="width:86px">Оплачено</th><th class="r" style="width:84px">Долг</th></tr></thead>
+        <tbody id="tbodyBlock2">
+          <tr><td colspan="7" class="empty-msg">Ожидает загрузки данных</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="blk-section">
+      <div class="blk-head b3">
+        <span class="blk-title">3. Проданные участки</span>
+        <span class="blk-meta" id="metaBlock3">—</span>
+      </div>
+      <table>
+        <thead><tr><th style="width:62px">Участок</th><th style="width:125px">Объект / Посёлок</th><th style="width:76px">Сеть / кВт</th><th>Договор и текущий статус</th><th class="r" style="width:86px">Начислено</th><th class="r" style="width:86px">Оплачено</th><th class="r" style="width:84px">Долг</th></tr></thead>
+        <tbody id="tbodyBlock3">
+          <tr><td colspan="7" class="empty-msg">Ожидает загрузки данных</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grand-total" id="grandTotalBox">
+      <span>ВСЕГО ПО РЕЕСТРУ:</span>
+      <span>Ожидает авторизации</span>
+    </div>
+
+    <footer>
+      <span>Источник: Реестр документов по электричеству (защищённый шлюз)</span>
+      <span id="footDate">Синхронизация: не выполнялась</span>
+    </footer>
+  </div>
+</div>
+<script>
+var REPORT_KEY = "electricity";
+var REPORT_TITLE = "1-Электричество";
+var state = { rows: [], docsByPlot: {} };
+var curFilter = "all";
+var allExpanded = false;
+
+function togglePlot(tr) {
+  tr.classList.toggle("open");
+  zoomSheet();
+}
+
+function toggleAllPlots() {
+  allExpanded = !allExpanded;
+  document.querySelectorAll("tr.plot-row").forEach(function(tr) {
+    if (allExpanded) tr.classList.add("open");
+    else tr.classList.remove("open");
+  });
+  var btn = document.getElementById("btnExpandAll");
+  if (btn) btn.textContent = allExpanded ? "Свернуть все документы" : "Раскрыть все документы";
+  zoomSheet();
+}
+
+function classifyRow(objStr) {
+  var s = String(objStr || "").toLowerCase();
+  if (s.indexOf("продан") !== -1) return 3;
+  if (s.indexOf("уточнить") !== -1) return 2;
+  return 1;
+}
+
+function setFilter(f, btn) {
+  curFilter = f;
+  document.querySelectorAll(".fchip").forEach(function(b) { b.classList.remove("active"); });
+  btn.classList.add("active");
+  renderBlocks();
+}
+
+function wipeScreen(msg) {
+  state = { rows: [], docsByPlot: {} };
+  document.getElementById("kpiTotal").textContent = "—";
+  document.getElementById("kpiCharged").textContent = "—";
+  document.getElementById("kpiPaid").textContent = "—";
+  document.getElementById("kpiDebt").textContent = "—";
+  document.getElementById("metaBlock1").textContent = "—";
+  document.getElementById("metaBlock2").textContent = "—";
+  document.getElementById("metaBlock3").textContent = "—";
+  document.getElementById("tbodyBlock1").innerHTML = '<tr><td colspan="7" class="empty-msg">Данные очищены. Введите пароль доступа для загрузки.</td></tr>';
+  document.getElementById("tbodyBlock2").innerHTML = '<tr><td colspan="7" class="empty-msg">Данные очищены</td></tr>';
+  document.getElementById("tbodyBlock3").innerHTML = '<tr><td colspan="7" class="empty-msg">Данные очищены</td></tr>';
+  document.getElementById("grandTotalBox").innerHTML = '<span>ВСЕГО ПО РЕЕСТРУ:</span><span>Данные очищены</span>';
+  document.getElementById("metaDate").textContent = "Данные очищены";
+  document.getElementById("footDate").textContent = "Синхронизация: очищено";
+  setStatus("err", msg || "Данные очищены");
+  zoomSheet();
+}
+
+function renderOneBlock(rows, tbodyId, metaId, totalLabel) {
+  var sCh = 0, sPd = 0, sDb = 0;
+  var docsMap = state.docsByPlot || {};
+  var html = rows.map(function(r) {
+    var pid = r[0];
+    sCh += r[6]; sPd += r[7]; sDb += r[8];
+    var st = String(r[5]);
+    var stl = st.toLowerCase();
+    var bCls = "ok";
+    if (r[8] > 0 || stl.indexOf("расторг") !== -1 || stl.indexOf("суд") !== -1 || stl.indexOf("бездоговор") !== -1) bCls = "warn";
+    else if (stl.indexOf("оплач") !== -1 || stl.indexOf("ждём") !== -1 || stl.indexOf("замене") !== -1) bCls = "mark";
+
+    var pDocs = docsMap[pid] || [];
+    var docCnt = pDocs.length;
+    var openCls = allExpanded ? " open" : "";
+
+    var mainTr = '<tr class="plot-row' + openCls + '" onclick="togglePlot(this)">' +
+      '<td class="n mono"><span class="caret">▸</span> ' + esc(pid) + '</td>' +
+      '<td>' + esc(r[1]) + '<div style="margin-top:2px"><span class="doc-pill">Документов: ' + docCnt + '</span></div></td>' +
+      '<td><b>' + esc(r[2]) + '</b><br><span style="color:var(--dim);font-size:7.3pt">' + esc(r[3]) + '</span></td>' +
+      '<td><div style="font-weight:600">' + esc(r[4]) + '</div><span class="badge ' + bCls + '" style="white-space:normal;margin-top:2px">' + esc(st) + '</span></td>' +
+      '<td class="r">' + fmtMoney2(r[6]) + '</td>' +
+      '<td class="r">' + fmtMoney2(r[7]) + '</td>' +
+      '<td class="r" style="' + (r[8] > 0 ? "color:var(--warn);font-weight:700" : "color:var(--dim)") + '">' + fmtMoney2(r[8]) + '</td>' +
+      '</tr>';
+
+    var innerHtml = "";
+    if (docCnt > 0) {
+      var dRows = pDocs.map(function(d) {
+        var dtStr = d[1] || "—";
+        var chStr = d[5] > 0 ? fmtMoney2(d[5]) : "—";
+        var pdStr = d[6] > 0 ? fmtMoney2(d[6]) : "—";
+        var tLow = String(d[2]).toLowerCase();
+        var tCls = (tLow.indexOf("платёж") !== -1 || tLow.indexOf("оплата") !== -1 || tLow.indexOf("акт") !== -1) ? "ok" : (tLow.indexOf("обращ") !== -1 ? "mark" : "dim");
+        var linkHtml = d[7] ? '<span class="doc-file-tag">Файл в таблице</span>' : '<span style="color:var(--dim);font-size:7pt">Карточка</span>';
+        return '<tr>' +
+          '<td class="mono" style="width:68px;white-space:nowrap">' + esc(dtStr) + '</td>' +
+          '<td style="width:140px"><span class="badge ' + tCls + '" style="white-space:normal">' + esc(d[2]) + '</span></td>' +
+          '<td>' + esc(d[3]) + '</td>' +
+          '<td class="r" style="width:82px">' + chStr + '</td>' +
+          '<td class="r" style="width:82px">' + pdStr + '</td>' +
+          '<td style="width:82px;text-align:right">' + linkHtml + '</td>' +
+          '</tr>';
+      }).join("");
+      innerHtml = '<table class="sub-tbl"><thead><tr><th>Дата</th><th>Тип документа</th><th>Описание / реквизиты</th><th class="r">Начислено</th><th class="r">Оплачено</th><th class="r">Источник</th></tr></thead><tbody>' + dRows + '</tbody></table>';
+    } else {
+      innerHtml = '<div style="padding:6px 8px;color:var(--dim);font-size:7.8pt">Документы по участку в реестре не найдены.</div>';
+    }
+
+    var detTr = '<tr class="det-row"><td colspan="7"><div class="det-box">' +
+      '<div class="det-hdr"><span>Документы по участку <b>' + esc(pid) + '</b> (' + docCnt + ' шт.)</span></div>' +
+      innerHtml + '</div></td></tr>';
+    return mainTr + detTr;
+  }).join("");
+
+  html += '<tr class="sum"><td colspan="4">' + esc(totalLabel) + ' (' + rows.length + ' шт.)</td>' +
+    '<td class="r">' + fmtMoney2(sCh) + '</td><td class="r">' + fmtMoney2(sPd) + '</td><td class="r">' + fmtMoney2(sDb) + '</td></tr>';
+
+  document.getElementById(tbodyId).innerHTML = html;
+  if (metaId) document.getElementById(metaId).textContent = rows.length + " шт. · Долг: " + fmtMoney2(sDb);
+}
+
+function renderBlocks() {
+  var q = (document.getElementById("qSearch").value || "").toLowerCase().trim();
+  var docsMap = state.docsByPlot || {};
+  var filtered = (state.rows || []).filter(function(r) {
+    if (curFilter === "debt" && r[8] <= 0) return false;
+    if (curFilter === "len" && String(r[2]).toLowerCase().indexOf("ленэнерго") === -1) return false;
+    if (curFilter === "loesk" && String(r[2]).toLowerCase().indexOf("лоэск") === -1) return false;
+    if (q) {
+      var inMain = r.join(" ").toLowerCase().indexOf(q) !== -1;
+      var inDocs = (docsMap[r[0]] || []).some(function(d) { return d.join(" ").toLowerCase().indexOf(q) !== -1; });
+      if (!inMain && !inDocs) return false;
+    }
+    return true;
+  });
+
+  var b1 = filtered.filter(function(r) { return classifyRow(r[1]) === 1; });
+  var b2 = filtered.filter(function(r) { return classifyRow(r[1]) === 2; });
+  var b3 = filtered.filter(function(r) { return classifyRow(r[1]) === 3; });
+
+  renderOneBlock(b1, "tbodyBlock1", "metaBlock1", "Итого по блоку 1 (непроданные)");
+  renderOneBlock(b2, "tbodyBlock2", "metaBlock2", "Итого по блоку 2 (нужно уточнить)");
+  renderOneBlock(b3, "tbodyBlock3", "metaBlock3", "Итого по блоку 3 (проданные)");
+  zoomSheet();
+}
+
+function onGatewaySuccess(resp) {
+  var tabs = resp.tabs || {};
+  var sumRows = tabs["Сводка по участкам"] || tabs["Реестр по электричеству"] || tabs[Object.keys(tabs)[0]] || [];
+  var docRows = tabs["Документы (счета и платёжки)"] || [];
+
+  var parsed = [];
+  var ch = 0, pd = 0, db = 0;
+  for (var i = 0; i < sumRows.length; i++) {
+    var r = sumRows[i];
+    if (!r || r.length < 9) continue;
+    var c0 = String(r[0] || "").trim();
+    var c1 = String(r[1] || "").trim();
+    if (c0 && c1 && c0 !== "Участок" && c0 !== "ИТОГО" && c1.indexOf("ВСЕГО") === -1 && c0.indexOf("Сводный") === -1) {
+      var cVal = parseNum(r[6]), pVal = parseNum(r[7]), dVal = parseNum(r[8]);
+      parsed.push([c0, c1, String(r[2] || "").trim(), String(r[3] || "").trim(), String(r[4] || "").trim(), String(r[5] || "").trim(), cVal, pVal, dVal]);
+      ch += cVal; pd += pVal; db += dVal;
+    }
+  }
+
+  var dMap = {};
+  var docTotal = 0;
+  for (var j = 0; j < docRows.length; j++) {
+    var dr = docRows[j];
+    if (!dr || dr.length < 4) continue;
+    var pid = String(dr[0] || "").trim();
+    if (!pid || pid === "Участок" || pid === "ИТОГО") continue;
+    if (!dMap[pid]) dMap[pid] = [];
+    dMap[pid].push([pid, String(dr[1] || "").trim(), String(dr[2] || "").trim(), String(dr[3] || "").trim(), String(dr[4] || "").trim(), parseNum(dr[5]), parseNum(dr[6]), String(dr[7] || "").trim().toLowerCase() === "открыть"]);
+    docTotal++;
+  }
+
+  if (!parsed.length) {
+    setStatus("err", "Ошибка: таблица не вернула строки участков");
+    return;
+  }
+
+  state.rows = parsed;
+  state.docsByPlot = dMap;
+  document.getElementById("kpiTotal").textContent = parsed.length;
+  document.getElementById("kpiCharged").textContent = fmtMoney2(ch);
+  document.getElementById("kpiPaid").textContent = fmtMoney2(pd);
+  document.getElementById("kpiDebt").textContent = fmtMoney2(db);
+  document.getElementById("chipAll").textContent = "Все участки (" + parsed.length + ")";
+  document.getElementById("grandTotalBox").innerHTML =
+    "<span>ВСЕГО ПО РЕЕСТРУ (" + parsed.length + " объектов · " + docTotal + " документов):</span>" +
+    "<span>Начислено: " + fmtMoney2(ch) + " · Оплачено: " + fmtMoney2(pd) + " · Долг: " + fmtMoney2(db) + "</span>";
+
+  var ts = resp.updatedAt || "";
+  document.getElementById("metaDate").textContent = "Актуально: " + ts + " МСК";
+  document.getElementById("footDate").textContent = "Синхронизировано: " + ts + " МСК";
+  setStatus("ok", "Обновлено из таблицы · " + ts);
+  renderBlocks();
+}
+
+var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytasj7T-WwM9NmpzKHfuQTgEj7DdkZFriJl1f-GxurcXqJZYHV1g_UGp4boJL538cqkg/exec";
+var SESSION_KEY = "wiking_report_pass";
+
+function zoomSheet() {
+  var s = document.querySelector(".wrap") || document.querySelector(".sheet");
+  if (!s) return;
+  s.style.zoom = "";
+  s.style.transform = "";
+  var k = (document.documentElement.clientWidth - 32) / s.offsetWidth;
+  if (k < 1) {
+    if (typeof CSS !== "undefined" && CSS.supports && CSS.supports("zoom", "1")) {
+      s.style.zoom = k;
+    } else {
+      s.style.transformOrigin = "top left";
+      s.style.transform = "scale(" + k + ")";
+    }
+  }
+}
+
+function setStatus(state, text) {
+  var dot = document.getElementById("syncDot");
+  var st = document.getElementById("syncBox");
+  var tx = document.getElementById("syncText");
+  if (dot) dot.className = "tb-dot" + (state ? " " + state : "");
+  if (st) st.className = "tb-status" + (state === "err" ? " err" : "");
+  if (tx) tx.textContent = text;
+}
+
+function esc(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function parseNum(val) {
+  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  if (val == null) return 0;
+  var s = String(val).replace(/\u00a0/g, "").replace(/\s+/g, "").replace(/\u2212/g, "-").replace(/[₽руб.]/gi, "").replace(/,/g, ".");
+  if (!s || s === "-" || s === "—") return 0;
+  var n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+
+function fmtMoney0(v) {
+  if (v === null || v === undefined || isNaN(v) || Math.round(v) === 0) return "0 ₽";
+  var absStr = Math.round(Math.abs(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") + " ₽";
+  return v < 0 ? "\u2212" + absStr : absStr;
+}
+
+function fmtMoney2(v) {
+  if (v === null || v === undefined || isNaN(v)) return "0,00 ₽";
+  return Number(v).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
+}
+
+function loadFromGateway(forcePrompt) {
+  var pass = "";
+  try { pass = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+
+  if (!pass || forcePrompt) {
+    var entered = window.prompt("Введите пароль доступа к отчёту «" + REPORT_TITLE + "»:", pass);
+    if (entered === null) return;
+    pass = entered.trim();
+    if (!pass) {
+      setStatus("err", "Пароль не введён");
+      return;
+    }
+  }
+
+  var btn = document.getElementById("btnRefresh");
+  btn.disabled = true;
+  btn.classList.add("busy");
+  setStatus("loading", "Загрузка данных из закрытой таблицы (до 35 сек)...");
+
+  var finished = false;
+  var cbName = "__jsonpCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+  var scriptEl = document.createElement("script");
+  var abortCtrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+
+  var timer = setTimeout(function() {
+    finishWithError("Таймаут (35 сек). Откройте файл в браузере или проверьте сеть.");
+  }, 35000);
+
+  function cleanup() {
+    clearTimeout(timer);
+    if (abortCtrl) { try { abortCtrl.abort(); } catch (e) {} }
+    if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+  }
+
+  function finishWithError(msg) {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    btn.disabled = false;
+    btn.classList.remove("busy");
+    setStatus("err", msg);
+  }
+
+  function handlePayload(resp) {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    btn.disabled = false;
+    btn.classList.remove("busy");
+
+    if (!resp || typeof resp !== "object") {
+      setStatus("err", "Некорректный ответ сервера");
+      return;
+    }
+    if (resp.status === "wipe") {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      wipeScreen("Экран очищен по паролю безопасности");
+      return;
+    }
+    if (resp.status === "auth_error") {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      setStatus("err", resp.message || "Неверный пароль");
+      return;
+    }
+    if (resp.status !== "ok") {
+      setStatus("err", resp.message || "Ошибка чтения таблицы");
+      return;
+    }
+
+    try { sessionStorage.setItem(SESSION_KEY, pass); } catch (e) {}
+    onGatewaySuccess(resp);
+  }
+
+  window[cbName] = function(resp) { handlePayload(resp); };
+
+  var baseUrl = SCRIPT_URL +
+    "?report=" + encodeURIComponent(REPORT_KEY) +
+    "&pass=" + encodeURIComponent(pass) +
+    "&_t=" + Date.now();
+
+  scriptEl.src = baseUrl + "&callback=" + encodeURIComponent(cbName);
+  document.head.appendChild(scriptEl);
+
+  if (typeof fetch === "function") {
+    var fetchOpts = { method: "GET", mode: "cors", redirect: "follow", cache: "no-store" };
+    if (abortCtrl) fetchOpts.signal = abortCtrl.signal;
+    fetch(baseUrl, fetchOpts)
+      .then(function(r) { return r.json(); })
+      .then(function(data) { handlePayload(data); })
+      .catch(function() {});
+  }
+}
+
+document.getElementById("btnRefresh").addEventListener("click", function() {
+  loadFromGateway(true);
+});
+
+window.addEventListener("resize", zoomSheet);
+window.addEventListener("load", function() {
+  zoomSheet();
+  var saved = "";
+  try { saved = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+  if (saved) loadFromGateway(false);
+});
+
+</script>
+</body>
+</html>

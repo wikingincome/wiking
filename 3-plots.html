@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3-Участки и дома — Реестр участков, домов и расчётов</title>
+<style>
+
+:root{
+  --ground:#e3e8e3;--paper:#f1f3ef;--card:#ffffff;--ink:#16222b;--dim:#5d6b6f;--line:#d3dbd4;
+  --accent:#2f6b52;--soft:#e3ece5;--mark:#a8632b;--marksoft:#f6ead9;--thsoft:#eef2ee;--on:#ffffff;--warn:#a33b2b;--warnsoft:#fbeae8;--ok:#256847;--oksoft:#e2f2e9;--info:#2c5d8a;--infosoft:#e2ecf5;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0c1210;--paper:#111816;--card:#18211e;--ink:#e2e9e5;--dim:#98a7a1;--line:#2c3934;
+  --accent:#74b898;--soft:#20302a;--mark:#de975c;--marksoft:#3b2c1d;--thsoft:#1d2a25;--on:#0f1512;--warn:#ef8a78;--warnsoft:#3b1d19;--ok:#6ec99b;--oksoft:#1a3327;--info:#8db8e3;--infosoft:#1c2a38;color-scheme:dark
+}}
+:root[data-theme="dark"]{
+  --ground:#0c1210;--paper:#111816;--card:#18211e;--ink:#e2e9e5;--dim:#98a7a1;--line:#2c3934;
+  --accent:#74b898;--soft:#20302a;--mark:#de975c;--marksoft:#3b2c1d;--thsoft:#1d2a25;--on:#0f1512;--warn:#ef8a78;--warnsoft:#3b1d19;--ok:#6ec99b;--oksoft:#1a3327;--info:#8db8e3;--infosoft:#1c2a38;color-scheme:dark
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:none;text-size-adjust:none}
+body{
+  margin:0;background:var(--ground);color:var(--ink);font-size:9pt;line-height:1.38;
+  font-family:"IBM Plex Sans",ui-sans-serif,"Segoe UI",Roboto,sans-serif;
+  font-variant-numeric:tabular-nums lining-nums;
+  padding:12px 16px 20px;
+}
+.toolbar{
+  max-width:210mm;margin:0 auto 10px;display:flex;justify-content:space-between;align-items:center;
+  gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:4px;
+  padding:7px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06);
+}
+.tb-status{display:flex;align-items:center;gap:8px;font-size:8.5pt;color:var(--dim);min-width:0}
+.tb-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+.tb-dot.ok{background:var(--ok)}
+.tb-dot.loading{background:var(--mark);animation:pulse 1s infinite ease-in-out}
+.tb-dot.err{background:var(--warn)}
+.tb-status.err{color:var(--warn)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.tb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{
+  appearance:none;border:1px solid var(--accent);background:var(--accent);color:var(--on);
+  font-family:inherit;font-size:8.5pt;font-weight:600;
+  padding:5px 12px;border-radius:3px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  line-height:1.2;transition:opacity .15s;
+}
+.btn:hover{opacity:.88}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.sec{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.sec:hover{background:var(--soft);opacity:1}
+.spin{display:inline-block}
+.btn.busy .spin{animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.page{overflow-x:hidden}
+.wrap{
+  width:210mm;min-height:297mm;margin:0 auto;padding:10mm 12mm 8mm;background:var(--card);
+  box-shadow:0 1px 3px rgba(0,0,0,.1);display:flex;flex-direction:column;
+}
+h1{
+  font-family:"Literata","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  font-size:17pt;margin:0 0 2px;font-weight:700;letter-spacing:-.01em;line-height:1.15;
+}
+.sobrano{margin:0 0 8px;font-size:8pt;color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.hero{
+  background:var(--paper);border:1px solid var(--line);border-radius:3px;
+  padding:8px 12px;margin-bottom:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+}
+.kpi b{
+  display:block;font-family:"Literata","Iowan Old Style",Georgia,serif;
+  font-size:13pt;font-weight:700;letter-spacing:-.02em;line-height:1.15;
+}
+.kpi span{display:block;color:var(--dim);font-size:7.4pt;margin-top:2px}
+.kpi.warn b{color:var(--warn)}
+.kpi.ok b{color:var(--ok)}
+.kpi.mark b{color:var(--mark)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px;align-items:center}
+.fchip{
+  border:1px solid var(--line);background:var(--paper);color:var(--ink);
+  font-size:7.6pt;padding:3px 8px;border-radius:3px;cursor:pointer;font-weight:500;
+}
+.fchip.active{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.fsearch{
+  margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  font-size:7.8pt;padding:3px 8px;border-radius:3px;width:175px;font-family:inherit;
+}
+table{width:100%;border-collapse:collapse;font-size:7.8pt;line-height:1.3;background:var(--card);border:1px solid var(--line)}
+th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{
+  font-size:6.8pt;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;
+  background:var(--thsoft);border-bottom:1.5px solid var(--line);
+}
+td.r,th.r{text-align:right;white-space:nowrap}
+td.n,.n{font-weight:700;white-space:nowrap}
+tr.sum td{font-weight:700;background:var(--soft);border-top:1.5px solid var(--accent);border-bottom:1.5px solid var(--accent)}
+tr:hover td{background:var(--thsoft)}
+td.empty-msg{text-align:center;color:var(--dim);padding:16px 8px;font-style:italic}
+.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:7.3pt;white-space:nowrap}
+.badge{
+  display:inline-block;padding:1px 5px;border-radius:2px;font-size:6.8pt;font-weight:600;white-space:normal;line-height:1.15;
+  background:var(--soft);color:var(--accent);
+}
+.badge.warn{background:var(--warnsoft);color:var(--warn)}
+.badge.mark{background:var(--marksoft);color:var(--mark)}
+.badge.ok{background:var(--oksoft);color:var(--ok)}
+.badge.info{background:var(--infosoft);color:var(--info)}
+.badge.dim{background:var(--paper);color:var(--dim);border:1px solid var(--line)}
+footer{
+  margin-top:auto;padding-top:8px;border-top:1px solid var(--line);
+  font-size:7.5pt;color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;
+}
+@media print{
+  :root, :root[data-theme="dark"]{
+    --ground:#ffffff !important;--paper:#ffffff !important;--card:#ffffff !important;--ink:#000000 !important;
+    --dim:#333333 !important;--line:#666666 !important;--accent:#000000 !important;--soft:#f2f2f2 !important;
+    --mark:#000000 !important;--marksoft:#f2f2f2 !important;--thsoft:#f2f2f2 !important;--on:#ffffff !important;
+    --warn:#000000 !important;--warnsoft:#f2f2f2 !important;--ok:#000000 !important;--oksoft:#f2f2f2 !important;
+    --info:#000000 !important;--infosoft:#f2f2f2 !important;color-scheme:light !important;
+  }
+  @page{size:A4;margin:10mm 10mm 10mm 12mm}
+  body{background:#ffffff !important;color:#000000 !important;padding:0 !important}
+  .toolbar,.filters,.nav-bar{display:none !important}
+  .wrap{width:100% !important;min-height:auto !important;margin:0 !important;padding:0 !important;box-shadow:none !important;zoom:1 !important;transform:none !important}
+  .hero,th,tr.sum td,.blk-head,.blk-hdr,.grand-total{background:#f2f2f2 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  tr{break-inside:avoid}
+}
+
+.nav-bar{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 8px;align-items:center}
+.nav-link{border:1px solid var(--line);background:var(--paper);color:var(--ink);text-decoration:none;font-size:7.4pt;padding:3px 7px;border-radius:3px;font-weight:500;cursor:pointer}
+.nav-link:hover{background:var(--soft);border-color:var(--accent)}
+details.sec-acc{margin:8px 0 4px;border:1px solid var(--line);border-radius:3px;background:var(--card)}
+details.sec-acc > summary{list-style:none;cursor:pointer;padding:6px 8px;font-family:"Literata","Iowan Old Style",Georgia,serif;font-size:10.5pt;font-weight:700;color:var(--ink);background:var(--paper);border-bottom:1.5px solid var(--accent);display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+details.sec-acc > summary::-webkit-details-marker{display:none}
+details.sec-acc:not([open]) > summary{border-bottom:none;background:var(--card)}
+details.sec-acc:not([open]) > summary:hover{background:var(--thsoft)}
+details.sec-acc > summary .sec-meta{font-family:"IBM Plex Sans",sans-serif;font-size:7.4pt;font-weight:500;color:var(--dim);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+details.sec-acc > .sec-body{padding:6px 8px 4px}
+.caret{display:inline-block;width:11px;color:var(--accent);font-family:"IBM Plex Sans",sans-serif;font-size:8.5pt;transition:transform .15s}
+details[open] > summary .caret{transform:rotate(90deg)}
+details.grp-acc{border:1px solid var(--line);border-radius:3px;margin-bottom:5px;background:var(--card)}
+details.grp-acc > summary{list-style:none;cursor:pointer;padding:5px 8px;background:var(--paper);font-size:8pt;display:flex;justify-content:space-between;align-items:center;gap:8px}
+details.grp-acc > summary::-webkit-details-marker{display:none}
+details.grp-acc[open] > summary{border-bottom:1px solid var(--line);background:var(--soft)}
+.acc-hint{font-size:7pt;color:var(--dim);white-space:nowrap}
+.acc-body{padding:0}
+.acc-body table{border:none;margin-bottom:0}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="tb-status" id="syncBox">
+    <span class="tb-dot" id="syncDot"></span>
+    <span id="syncText">Введите пароль для загрузки данных</span>
+  </div>
+  <div class="tb-actions">
+    <button type="button" class="btn sec" onclick="toggleAllAcc(true)">Развернуть все разделы</button>
+    <button type="button" class="btn sec" onclick="toggleAllAcc(false)">Свернуть все</button>
+    <button type="button" class="btn" id="btnRefresh"><span class="spin">↻</span> Обновить из таблицы</button>
+    <button type="button" class="btn sec" onclick="window.print()">Печать / PDF</button>
+  </div>
+</div>
+
+<div class="page">
+  <div class="wrap">
+    <h1>Реестр участков и домов</h1>
+    <div class="sobrano">
+      <span id="subPortfolio">Портфель земельных участков, домов и расчётов с ИП Блудовым П.М.</span>
+      <span id="metaDate">Ожидает авторизации</span>
+    </div>
+
+    <div class="hero">
+      <div class="kpi"><b id="kpiUnsold">—</b><span id="kpiUnsoldSub">Не продано</span></div>
+      <div class="kpi ok"><b id="kpiSold">—</b><span id="kpiSoldSub">Продано ранее</span></div>
+      <div class="kpi warn"><b id="kpiClientDebt">—</b><span id="kpiClientDebtSub">Долг клиентов</span></div>
+      <div class="kpi mark"><b id="kpiBludovDebt">—</b><span id="kpiBludovDebtSub">Остаток доплаты Блудову</span></div>
+    </div>
+
+    <div class="nav-bar">
+      <a class="nav-link" href="#sec-summary" onclick="openSection('sec-summary')">1. Сводка</a>
+      <a class="nav-link" href="#sec-unpaid" onclick="openSection('sec-unpaid')">2. Ожидают оплаты</a>
+      <a class="nav-link" href="#sec-unsold" onclick="openSection('sec-unsold')">3. Не проданные</a>
+      <a class="nav-link" href="#sec-houses" onclick="openSection('sec-houses')">4. Дома</a>
+      <a class="nav-link" href="#sec-bludov" onclick="openSection('sec-bludov')">5. Блудов ДС</a>
+      <a class="nav-link" href="#sec-roads" onclick="openSection('sec-roads')">6. Дороги (ЗОП)</a>
+      <a class="nav-link" href="#sec-sold" onclick="openSection('sec-sold')">7. Проданные ранее</a>
+      <a class="nav-link" href="#sec-reorg" onclick="openSection('sec-reorg')">8. Реорганизованные</a>
+      <input type="text" class="fsearch" id="qSearch" placeholder="Поиск: участок, кад. №, ФИО..." oninput="filterRows()">
+    </div>
+
+    <div id="sectionsContainer">
+      <table><tbody><tr><td class="empty-msg">Нажмите «Обновить из таблицы» и введите пароль для загрузки данных</td></tr></tbody></table>
+    </div>
+
+    <footer>
+      <span>Источник: Реестр участков и домов (защищённый шлюз)</span>
+      <span id="footDate">Синхронизация: не выполнялась</span>
+    </footer>
+  </div>
+</div>
+<script>
+var REPORT_KEY = "plots";
+var REPORT_TITLE = "3-Участки и дома";
+
+function toggleAllAcc(openState) {
+  document.querySelectorAll("details.sec-acc, details.grp-acc").forEach(function(d) {
+    if (openState) d.setAttribute("open", "");
+    else d.removeAttribute("open");
+  });
+  zoomSheet();
+}
+
+function openSection(id) {
+  var el = document.getElementById(id);
+  if (el && el.tagName === "DETAILS") {
+    el.setAttribute("open", "");
+    zoomSheet();
+  }
+}
+
+function filterRows() {
+  var q = (document.getElementById("qSearch").value || "").toLowerCase().trim();
+  if (q) {
+    document.querySelectorAll("details.sec-acc, details.grp-acc").forEach(function(d) {
+      var txt = d.textContent.toLowerCase();
+      if (txt.indexOf(q) !== -1) d.setAttribute("open", "");
+      else d.removeAttribute("open");
+    });
+  }
+  document.querySelectorAll("tbody tr").forEach(function(tr) {
+    if (tr.classList.contains("sum")) return;
+    if (!q) { tr.style.display = ""; return; }
+    tr.style.display = tr.textContent.toLowerCase().indexOf(q) !== -1 ? "" : "none";
+  });
+  zoomSheet();
+}
+
+function fmtInt(n) {
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+}
+function fmtHa(n) {
+  return (n / 10000).toFixed(4).replace(".", ",");
+}
+
+function wipeScreen(msg) {
+  document.getElementById("kpiUnsold").textContent = "—";
+  document.getElementById("kpiUnsoldSub").textContent = "Не продано";
+  document.getElementById("kpiSold").textContent = "—";
+  document.getElementById("kpiSoldSub").textContent = "Продано ранее";
+  document.getElementById("kpiClientDebt").textContent = "—";
+  document.getElementById("kpiClientDebtSub").textContent = "Долг клиентов";
+  document.getElementById("kpiBludovDebt").textContent = "—";
+  document.getElementById("kpiBludovDebtSub").textContent = "Остаток доплаты Блудову";
+  document.getElementById("sectionsContainer").innerHTML = '<table><tbody><tr><td class="empty-msg">Данные очищены. Введите пароль доступа для загрузки.</td></tr></tbody></table>';
+  document.getElementById("metaDate").textContent = "Данные очищены";
+  document.getElementById("footDate").textContent = "Синхронизация: очищено";
+  setStatus("err", msg || "Данные очищены");
+  zoomSheet();
+}
+
+function colIdx(hdr, variants) {
+  for (var i = 0; i < variants.length; i++) {
+    var v = variants[i].toLowerCase();
+    for (var j = 0; j < hdr.length; j++) {
+      if (hdr[j].toLowerCase().indexOf(v) !== -1) return j;
+    }
+  }
+  return -1;
+}
+
+function onGatewaySuccess(resp) {
+  var tabs = resp.tabs || {};
+  var mainRows = tabs["Реестр участков (все 951)"] || tabs[Object.keys(tabs)[0]] || [];
+  var houseRows = tabs["Реестр домов"] || [];
+  var bludovRows = tabs["Доплата Блудову (91 уч.)"] || [];
+
+  if (mainRows.length < 5) {
+    setStatus("err", "Ошибка: недостаточно строк в реестре участков");
+    return;
+  }
+
+  var hdr = mainRows[0].map(function(h) { return String(h || "").trim(); });
+  var iUch = colIdx(hdr, ["номер участка"]);
+  var iKad = colIdx(hdr, ["кадастровый номер"]);
+  var iPos = colIdx(hdr, ["посёлок", "массив"]);
+  var iType = colIdx(hdr, ["тип объекта"]);
+  var iSt = colIdx(hdr, ["статус продажи"]);
+  var iArea = colIdx(hdr, ["площадь"]);
+  var iOwn = colIdx(hdr, ["собственник"]);
+  var iBuy = colIdx(hdr, ["покупатель"]);
+  var iDtBuy = colIdx(hdr, ["дата покупки"]);
+  var iReg = colIdx(hdr, ["регистрация права"]);
+  var iDtSell = colIdx(hdr, ["дата продажи"]);
+  var iDog = colIdx(hdr, ["договор с клиентом"]);
+  var iCost = colIdx(hdr, ["стоимость по договору"]);
+  var iPaid = colIdx(hdr, ["оплачено клиентом"]);
+  var iDebt = colIdx(hdr, ["долг клиента"]);
+  var iDue = colIdx(hdr, ["срок расчёта", "дата закрытия"]);
+  var iBlud = colIdx(hdr, ["осталось доплатить блудову"]);
+  var iNote = colIdx(hdr, ["примечание"]);
+
+  var items = [];
+  for (var i = 1; i < mainRows.length; i++) {
+    var r = mainRows[i];
+    if (!r || !r.length) continue;
+    var uch = iUch >= 0 ? String(r[iUch] || "").trim() : "";
+    var kad = iKad >= 0 ? String(r[iKad] || "").trim() : "";
+    var st = iSt >= 0 ? String(r[iSt] || "").trim() : "";
+    if (!uch && !kad && !st) continue;
+    if (uch.toUpperCase() === "ИТОГО" || st.toUpperCase() === "ИТОГО") continue;
+    items.push({
+      uch: uch,
+      kad: kad,
+      pos: (iPos >= 0 ? String(r[iPos] || "").trim() : "") || "Посёлок не определён",
+      type: iType >= 0 ? String(r[iType] || "").trim() : "",
+      st: st || "Не продан",
+      area: iArea >= 0 ? parseNum(r[iArea]) : 0,
+      own: iOwn >= 0 ? String(r[iOwn] || "").trim() : "",
+      buy: iBuy >= 0 ? String(r[iBuy] || "").trim() : "",
+      dtBuy: iDtBuy >= 0 ? String(r[iDtBuy] || "").trim() : "",
+      reg: iReg >= 0 ? String(r[iReg] || "").trim() : "",
+      dtSell: iDtSell >= 0 ? String(r[iDtSell] || "").trim() : "",
+      dog: iDog >= 0 ? String(r[iDog] || "").trim() : "",
+      cost: iCost >= 0 ? parseNum(r[iCost]) : 0,
+      paid: iPaid >= 0 ? parseNum(r[iPaid]) : 0,
+      debt: iDebt >= 0 ? parseNum(r[iDebt]) : 0,
+      due: iDue >= 0 ? String(r[iDue] || "").trim() : "",
+      blud: iBlud >= 0 ? parseNum(r[iBlud]) : 0,
+      note: iNote >= 0 ? String(r[iNote] || "").trim() : ""
+    });
+  }
+
+  var stMap = {};
+  var totCnt = 0, totArea = 0, totDebt = 0, totBlud = 0;
+  var unsold = [], unpaid = [], sold = [], roads = [], reorg = [];
+
+  items.forEach(function(it) {
+    var stl = it.st.toLowerCase();
+    var grpKey = it.st;
+    if (stl.indexOf("реорганизован") === 0) {
+      reorg.push(it);
+    } else if (stl.indexOf("дорога") !== -1 || stl.indexOf("зоп") !== -1) {
+      roads.push(it);
+    } else if (stl.indexOf("ожидается оплата") !== -1) {
+      unpaid.push(it);
+    } else if (stl.indexOf("продан") !== -1) {
+      sold.push(it);
+    } else {
+      unsold.push(it);
+    }
+
+    if (!stMap[grpKey]) stMap[grpKey] = { cnt: 0, area: 0, debt: 0, blud: 0 };
+    stMap[grpKey].cnt++;
+    stMap[grpKey].area += it.area;
+    stMap[grpKey].debt += it.debt;
+    stMap[grpKey].blud += it.blud;
+    totCnt++; totArea += it.area; totDebt += it.debt; totBlud += it.blud;
+  });
+
+  var unsoldArea = unsold.reduce(function(s, x) { return s + x.area; }, 0);
+  var soldArea = sold.reduce(function(s, x) { return s + x.area; }, 0);
+
+  document.getElementById("subPortfolio").textContent = "Портфель: " + totCnt + " объектов (" + fmtHa(totArea) + " га)";
+  document.getElementById("kpiUnsold").textContent = unsold.length + " уч.";
+  document.getElementById("kpiUnsoldSub").textContent = "Не продано (" + fmtHa(unsoldArea) + " га)";
+  document.getElementById("kpiSold").textContent = sold.length + " уч.";
+  document.getElementById("kpiSoldSub").textContent = "Продано ранее (" + fmtHa(soldArea) + " га)";
+  document.getElementById("kpiClientDebt").textContent = fmtMoney0(totDebt);
+  document.getElementById("kpiClientDebtSub").textContent = "Долг клиентов (" + unpaid.length + " уч.)";
+  document.getElementById("kpiBludovDebt").textContent = fmtMoney0(totBlud);
+
+  var html = "";
+
+  // 1. Сводка
+  var sumRowsHtml = Object.keys(stMap).map(function(k) {
+    var v = stMap[k];
+    var pct = totCnt ? (v.cnt * 100 / totCnt).toFixed(1).replace(".", ",") + "%" : "0%";
+    return "<tr><td><b>" + esc(k) + "</b></td><td class='r'>" + v.cnt + " шт.</td><td class='r'>" + pct + "</td><td class='r'>" + fmtInt(v.area) + " м²</td><td class='r'>" + fmtHa(v.area) + " га</td><td class='r'>" + fmtMoney0(v.debt) + "</td><td class='r'>" + fmtMoney0(v.blud) + "</td></tr>";
+  }).join("");
+  sumRowsHtml += "<tr class='sum'><td>ИТОГО ПО ПОРТФЕЛЮ</td><td class='r'>" + totCnt + " шт.</td><td class='r'>100,0%</td><td class='r'>" + fmtInt(totArea) + " м²</td><td class='r'>" + fmtHa(totArea) + " га</td><td class='r'>" + fmtMoney0(totDebt) + "</td><td class='r'>" + fmtMoney0(totBlud) + "</td></tr>";
+  html += '<details class="sec-acc" id="sec-summary" open><summary><span><span class="caret">▸</span> 1. Общая структура портфеля</span><span class="sec-meta">Всего ' + totCnt + ' объектов · ' + fmtInt(totArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Статус объекта</th><th class="r">Кол-во</th><th class="r">Доля</th><th class="r">Площадь, м²</th><th class="r">Площадь, га</th><th class="r">Долг клиентов</th><th class="r">Остаток Блудову</th></tr></thead><tbody>' + sumRowsHtml + '</tbody></table></div></details>';
+
+  // 2. Ожидают оплаты
+  var uCost = 0, uPaid = 0, uDebt = 0, uBlud = 0;
+  var unpaidHtml = unpaid.map(function(it) {
+    uCost += it.cost; uPaid += it.paid; uDebt += it.debt; uBlud += it.blud;
+    return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '<div style="font-size:7pt;color:var(--dim)">' + fmtInt(it.area) + ' м²</div></td><td>' + esc(it.dog || it.buy) + '</td><td class="r">' + fmtMoney0(it.cost) + '</td><td class="r">' + fmtMoney0(it.paid) + '</td><td class="r" style="color:var(--warn);font-weight:700">' + fmtMoney0(it.debt) + '</td><td style="font-size:7.2pt">' + esc(it.due || "—") + '</td><td class="r">' + fmtMoney0(it.blud) + '</td></tr>';
+  }).join("");
+  unpaidHtml += '<tr class="sum"><td colspan="3">Итого с ожидаемой оплатой (' + unpaid.length + ' уч.)</td><td class="r">' + fmtMoney0(uCost) + '</td><td class="r">' + fmtMoney0(uPaid) + '</td><td class="r">' + fmtMoney0(uDebt) + '</td><td></td><td class="r">' + fmtMoney0(uBlud) + '</td></tr>';
+  html += '<details class="sec-acc" id="sec-unpaid"><summary><span><span class="caret">▸</span> 2. Участки проданы, оплата ожидается</span><span class="sec-meta">' + unpaid.length + ' участков · долг ' + fmtMoney0(uDebt) + '</span></summary><div class="sec-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:128px">Кадастровый № / Пл.</th><th>Договор / Покупатель</th><th class="r" style="width:84px">Стоимость</th><th class="r" style="width:82px">Оплачено</th><th class="r" style="width:84px">Долг</th><th style="width:86px">Срок</th><th class="r" style="width:82px">Блудову, ₽</th></tr></thead><tbody>' + unpaidHtml + '</tbody></table></div></details>';
+
+  // 3. Не проданные (группировка по массивам)
+  var byPos = {};
+  unsold.forEach(function(it) {
+    if (!byPos[it.pos]) byPos[it.pos] = { list: [], area: 0, blud: 0 };
+    byPos[it.pos].list.push(it);
+    byPos[it.pos].area += it.area;
+    byPos[it.pos].blud += it.blud;
+  });
+  var unsoldGroupsHtml = Object.keys(byPos).sort(function(a, b) { return byPos[b].list.length - byPos[a].list.length; }).map(function(pos) {
+    var g = byPos[pos];
+    var trs = g.list.map(function(it) {
+      return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.own) + '</td><td>' + esc(it.dtBuy) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg) + '</td><td class="r">' + fmtMoney0(it.blud) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
+    }).join("");
+    return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(pos) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th class="r" style="width:58px">Пл., м²</th><th style="width:94px">Собственник</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
+  }).join("");
+  html += '<details class="sec-acc" id="sec-unsold"><summary><span><span class="caret">▸</span> 3. Непроданные участки в реализации</span><span class="sec-meta">' + unsold.length + ' участков (' + fmtInt(unsoldArea) + ' м²)</span></summary><div class="sec-body">' + unsoldGroupsHtml + '</div></details>';
+
+  // 4. Реестр домов
+  var hHtml = "";
+  var hCnt = 0;
+  for (var h = 1; h < houseRows.length; h++) {
+    var hr = houseRows[h];
+    if (!hr || !hr[0]) continue;
+    hCnt++;
+    hHtml += '<tr><td class="n mono">' + esc(hr[0]) + '</td><td>' + esc(hr[1] || "") + '</td><td><b>' + esc(hr[2] || "") + '</b> ' + esc(hr[3] || "") + '</td><td style="font-size:7.2pt">' + esc(hr[4] || "") + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(hr[5] || "") + '</td></tr>';
+  }
+  html += '<details class="sec-acc" id="sec-houses"><summary><span><span class="caret">▸</span> 4. Реестр домов</span><span class="sec-meta">' + hCnt + ' объектов</span></summary><div class="sec-body"><table><thead><tr><th>Дом / Уч.</th><th>Посёлок / Кад. №</th><th>Статус / Готовность</th><th>Сроки / Здание</th><th>Примечание</th></tr></thead><tbody>' + (hHtml || '<tr><td colspan="5" class="empty-msg">Нет записей</td></tr>') + '</tbody></table></div></details>';
+
+  // 5. Доплата Блудову
+  var bHtml = "";
+  var bCnt = 0, bRem = 0;
+  for (var b = 1; b < bludovRows.length; b++) {
+    var br = bludovRows[b];
+    if (!br || !br[0] || String(br[0]).toUpperCase().indexOf("ИТОГО") !== -1) continue;
+    var rem = parseNum(br[6] || br[5]);
+    bCnt++; bRem += rem;
+    bHtml += '<tr><td class="n mono">' + esc(br[0]) + '</td><td class="mono">' + esc(br[1] || "") + '</td><td>' + esc(br[2] || "") + '</td><td class="r">' + esc(br[3] || "") + '</td><td class="r">' + esc(br[4] || "") + '</td><td class="r">' + esc(br[5] || "") + '</td><td class="r" style="color:var(--warn);font-weight:700">' + esc(br[6] || "") + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(br[7] || "") + '</td></tr>';
+  }
+  html += '<details class="sec-acc" id="sec-bludov"><summary><span><span class="caret">▸</span> 5. Доплата Блудову по ДС</span><span class="sec-meta">' + bCnt + ' участков</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Статус ДС</th><th class="r">Пл., м²</th><th class="r">Цена ДС</th><th class="r">Оплачено</th><th class="r">Остаток</th><th>Примечание</th></tr></thead><tbody>' + (bHtml || '<tr><td colspan="8" class="empty-msg">Нет записей</td></tr>') + '</tbody></table></div></details>';
+
+  // 6. Дороги (ЗОП)
+  var rArea = roads.reduce(function(s, x) { return s + x.area; }, 0);
+  var rHtml = roads.map(function(it) {
+    return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.own) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg || it.note) + '</td></tr>';
+  }).join("");
+  rHtml += '<tr class="sum"><td colspan="3">Итого дороги и ЗОП (' + roads.length + ' уч.)</td><td class="r">' + fmtInt(rArea) + ' м²</td><td colspan="2">' + fmtHa(rArea) + ' га</td></tr>';
+  html += '<details class="sec-acc" id="sec-roads"><summary><span><span class="caret">▸</span> 6. Дороги и проезды (ЗОП)</span><span class="sec-meta">' + roads.length + ' участков · ' + fmtInt(rArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Посёлок / массив</th><th class="r">Пл., м²</th><th>Собственник</th><th>Регистрация / основание</th></tr></thead><tbody>' + rHtml + '</tbody></table></div></details>';
+
+  // 7. Проданные ранее
+  var sHtml = sold.map(function(it) {
+    return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.buy) + '</td><td>' + esc(it.dtSell) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.dog) + '</td></tr>';
+  }).join("");
+  html += '<details class="sec-acc" id="sec-sold"><summary><span><span class="caret">▸</span> 7. Все проданные ранее участки</span><span class="sec-meta">' + sold.length + ' участков · ' + fmtInt(soldArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Посёлок</th><th class="r">Пл., м²</th><th>Покупатель</th><th>Продажа</th><th>Договор</th></tr></thead><tbody>' + sHtml + '</tbody></table></div></details>';
+
+  // 8. Реорганизованные
+  var reHtml = reorg.map(function(it) {
+    return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td><span class="badge">' + esc(it.st) + '</span></td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
+  }).join("");
+  html += '<details class="sec-acc" id="sec-reorg"><summary><span><span class="caret">▸</span> 8. Реорганизованные и архивные исходные участки</span><span class="sec-meta">' + reorg.length + ' участков</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Посёлок</th><th class="r">Пл., м²</th><th>Статус</th><th>Примечание</th></tr></thead><tbody>' + reHtml + '</tbody></table></div></details>';
+
+  document.getElementById("sectionsContainer").innerHTML = html;
+  var ts = resp.updatedAt || "";
+  document.getElementById("metaDate").textContent = "Актуально: " + ts + " МСК";
+  document.getElementById("footDate").textContent = "Синхронизировано: " + ts + " МСК";
+  setStatus("ok", "Обновлено из таблицы · " + ts);
+  zoomSheet();
+}
+
+var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytasj7T-WwM9NmpzKHfuQTgEj7DdkZFriJl1f-GxurcXqJZYHV1g_UGp4boJL538cqkg/exec";
+var SESSION_KEY = "wiking_report_pass";
+
+function zoomSheet() {
+  var s = document.querySelector(".wrap") || document.querySelector(".sheet");
+  if (!s) return;
+  s.style.zoom = "";
+  s.style.transform = "";
+  var k = (document.documentElement.clientWidth - 32) / s.offsetWidth;
+  if (k < 1) {
+    if (typeof CSS !== "undefined" && CSS.supports && CSS.supports("zoom", "1")) {
+      s.style.zoom = k;
+    } else {
+      s.style.transformOrigin = "top left";
+      s.style.transform = "scale(" + k + ")";
+    }
+  }
+}
+
+function setStatus(state, text) {
+  var dot = document.getElementById("syncDot");
+  var st = document.getElementById("syncBox");
+  var tx = document.getElementById("syncText");
+  if (dot) dot.className = "tb-dot" + (state ? " " + state : "");
+  if (st) st.className = "tb-status" + (state === "err" ? " err" : "");
+  if (tx) tx.textContent = text;
+}
+
+function esc(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function parseNum(val) {
+  if (typeof val === "number") return isNaN(val) ? 0 : val;
+  if (val == null) return 0;
+  var s = String(val).replace(/\u00a0/g, "").replace(/\s+/g, "").replace(/\u2212/g, "-").replace(/[₽руб.]/gi, "").replace(/,/g, ".");
+  if (!s || s === "-" || s === "—") return 0;
+  var n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+
+function fmtMoney0(v) {
+  if (v === null || v === undefined || isNaN(v) || Math.round(v) === 0) return "0 ₽";
+  var absStr = Math.round(Math.abs(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") + " ₽";
+  return v < 0 ? "\u2212" + absStr : absStr;
+}
+
+function fmtMoney2(v) {
+  if (v === null || v === undefined || isNaN(v)) return "0,00 ₽";
+  return Number(v).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
+}
+
+function loadFromGateway(forcePrompt) {
+  var pass = "";
+  try { pass = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+
+  if (!pass || forcePrompt) {
+    var entered = window.prompt("Введите пароль доступа к отчёту «" + REPORT_TITLE + "»:", pass);
+    if (entered === null) return;
+    pass = entered.trim();
+    if (!pass) {
+      setStatus("err", "Пароль не введён");
+      return;
+    }
+  }
+
+  var btn = document.getElementById("btnRefresh");
+  btn.disabled = true;
+  btn.classList.add("busy");
+  setStatus("loading", "Загрузка данных из закрытой таблицы (до 35 сек)...");
+
+  var finished = false;
+  var cbName = "__jsonpCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+  var scriptEl = document.createElement("script");
+  var abortCtrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+
+  var timer = setTimeout(function() {
+    finishWithError("Таймаут (35 сек). Откройте файл в браузере или проверьте сеть.");
+  }, 35000);
+
+  function cleanup() {
+    clearTimeout(timer);
+    if (abortCtrl) { try { abortCtrl.abort(); } catch (e) {} }
+    if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+  }
+
+  function finishWithError(msg) {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    btn.disabled = false;
+    btn.classList.remove("busy");
+    setStatus("err", msg);
+  }
+
+  function handlePayload(resp) {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    btn.disabled = false;
+    btn.classList.remove("busy");
+
+    if (!resp || typeof resp !== "object") {
+      setStatus("err", "Некорректный ответ сервера");
+      return;
+    }
+    if (resp.status === "wipe") {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      wipeScreen("Экран очищен по паролю безопасности");
+      return;
+    }
+    if (resp.status === "auth_error") {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      setStatus("err", resp.message || "Неверный пароль");
+      return;
+    }
+    if (resp.status !== "ok") {
+      setStatus("err", resp.message || "Ошибка чтения таблицы");
+      return;
+    }
+
+    try { sessionStorage.setItem(SESSION_KEY, pass); } catch (e) {}
+    onGatewaySuccess(resp);
+  }
+
+  window[cbName] = function(resp) { handlePayload(resp); };
+
+  var baseUrl = SCRIPT_URL +
+    "?report=" + encodeURIComponent(REPORT_KEY) +
+    "&pass=" + encodeURIComponent(pass) +
+    "&_t=" + Date.now();
+
+  scriptEl.src = baseUrl + "&callback=" + encodeURIComponent(cbName);
+  document.head.appendChild(scriptEl);
+
+  if (typeof fetch === "function") {
+    var fetchOpts = { method: "GET", mode: "cors", redirect: "follow", cache: "no-store" };
+    if (abortCtrl) fetchOpts.signal = abortCtrl.signal;
+    fetch(baseUrl, fetchOpts)
+      .then(function(r) { return r.json(); })
+      .then(function(data) { handlePayload(data); })
+      .catch(function() {});
+  }
+}
+
+document.getElementById("btnRefresh").addEventListener("click", function() {
+  loadFromGateway(true);
+});
+
+window.addEventListener("resize", zoomSheet);
+window.addEventListener("load", function() {
+  zoomSheet();
+  var saved = "";
+  try { saved = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+  if (saved) loadFromGateway(false);
+});
+
+</script>
+</body>
+</html>

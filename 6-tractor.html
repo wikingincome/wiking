@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Трактор и Максим</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ground:#e9ecef; --paper:#ffffff; --ink:#1d2329; --muted:#5d6670; --rule:#cfd5db; --soft:#f3f5f7;
+  --accent:#8a5a00; --plus:#8a5a00; --minus:#2f5d50; --warn:#a33b2b;
+  --f-display:"Literata",Georgia,"Times New Roman",serif;
+  --f-body:"IBM Plex Sans","Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#121518; --paper:#1b1f24; --ink:#e7eaee; --muted:#9aa4ae; --rule:#343b43; --soft:#22282e;
+  --accent:#e0a83a; --plus:#e0a83a; --minus:#7cc4ad; --warn:#ef8a78; color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --ground:#121518; --paper:#1b1f24; --ink:#e7eaee; --muted:#9aa4ae; --rule:#343b43; --soft:#22282e;
+  --accent:#e0a83a; --plus:#e0a83a; --minus:#7cc4ad; --warn:#ef8a78; color-scheme:dark;
+}
+html{-webkit-text-size-adjust:none;text-size-adjust:none}
+body{background:var(--ground);color:var(--ink);font-family:var(--f-body);font-size:9.5pt;line-height:1.4;margin:0;padding-inline:16px;padding-block:12px 16px}
+.toolbar{max-width:210mm;margin:0 auto 10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--paper);border:1px solid var(--rule);border-radius:6px;padding:7px 12px;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.tb-status{display:flex;align-items:center;gap:8px;font-size:8.5pt;color:var(--muted);min-width:0}
+.tb-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.tb-dot.ok{background:var(--minus)}
+.tb-dot.loading{background:var(--accent);animation:pulse 1s infinite ease-in-out}
+.tb-dot.err{background:var(--warn)}
+.tb-status.err{color:var(--warn)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.tb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{appearance:none;border:1px solid var(--ink);background:var(--ink);color:var(--paper);font-family:var(--f-body);font-size:8.5pt;font-weight:500;padding:5px 12px;border-radius:4px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2;transition:opacity .15s}
+.btn:hover{opacity:.88}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.sec{background:transparent;color:var(--ink);border-color:var(--rule)}
+.btn.sec:hover{background:var(--soft);opacity:1}
+.spin{display:inline-block}
+.btn.busy .spin{animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.page{overflow-x:auto}
+.sheet{background:var(--paper);width:210mm;min-height:297mm;margin:0 auto;padding:8mm 14mm 6mm;box-sizing:border-box;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:8px}
+.eyebrow{font-size:8pt;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--f-display);font-weight:700;font-size:18pt;line-height:1.1;margin:4px 0 0;text-wrap:balance}
+.meta{font-size:8.5pt;color:var(--muted);text-align:right}
+.totals{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:10px 0 2px;border-bottom:1px solid var(--rule)}
+.tot{padding:4px 0 8px}
+.tot+.tot{border-left:1px solid var(--rule);padding-left:16px}
+.tot .lbl{font-size:8.5pt;color:var(--muted)}
+.tot .val{font-family:var(--f-display);font-size:16pt;font-weight:600;font-variant-numeric:tabular-nums lining-nums;margin-top:2px}
+.tot .sub{font-size:8.5pt;color:var(--muted)}
+h2{font-family:var(--f-display);font-weight:600;font-size:11.5pt;margin:12px 0 4px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+h2 small{font-family:var(--f-body);font-weight:400;font-size:8.5pt;color:var(--muted)}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;table-layout:auto;font-size:8.5pt;line-height:1.25;font-variant-numeric:tabular-nums lining-nums}
+col.c-d,col.c-s,col.c-b{width:1%} col.c-op{width:auto}
+td,th{overflow:visible} td{white-space:normal;overflow-wrap:anywhere} td.n,td.d,th.n{overflow-wrap:normal;white-space:nowrap}
+th{font-size:7pt;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;border-bottom:1px solid var(--ink);padding:3px 8px 3px 6px}
+td{padding:3.5px 8px 3.5px 6px;border-bottom:1px solid var(--rule);vertical-align:top}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums lining-nums}
+td.d{color:var(--muted);font-variant-numeric:tabular-nums lining-nums}
+td.op span.note{color:var(--muted);font-size:8pt}
+td.op span.tag{display:inline-block;font-size:7.5pt;font-weight:600;color:var(--warn);border:1px solid var(--warn);border-radius:3px;padding:0 4px;margin-right:4px}
+td.plus{color:var(--plus);font-weight:500}
+td.minus{color:var(--minus)}
+tr.sum td{border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);font-weight:600;background:var(--soft)}
+td.empty-msg{text-align:center;color:var(--muted);padding:16px 8px;font-style:italic}
+.notes{margin-top:10px;padding:8px 10px;background:var(--soft);border-left:2.5px solid var(--accent);font-size:8.5pt;display:none}
+.notes h3{font-family:var(--f-display);font-size:9.5pt;margin:0 0 4px;font-weight:600}
+.notes ul{margin:0;padding-left:16px}
+.notes li{margin:2px 0}
+footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:7.5pt;color:var(--muted)}
+@media print{
+  :root, :root[data-theme="dark"]{
+    --ground:#ffffff !important; --paper:#ffffff !important; --ink:#000000 !important;
+    --muted:#333333 !important; --rule:#666666 !important; --soft:#f2f2f2 !important;
+    --accent:#000000 !important; --plus:#000000 !important; --minus:#000000 !important;
+    --warn:#000000 !important; color-scheme:light !important;
+  }
+  body{background:#ffffff !important;color:#000000 !important;padding:0 !important}
+  .toolbar{display:none !important}
+  .sheet{box-shadow:none !important;margin:0 !important;width:210mm !important;min-height:auto !important;zoom:1 !important;transform:none !important}
+  @page{size:A4;margin:10mm 10mm 10mm 12mm}
+}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="tb-status" id="tbStatus">
+    <span class="tb-dot" id="tbDot"></span>
+    <span id="syncText">Введите пароль для загрузки данных</span>
+  </div>
+  <div class="tb-actions">
+    <button type="button" class="btn" id="btnRefresh"><span class="spin">↻</span> Обновить из таблицы</button>
+    <button type="button" class="btn sec" onclick="window.print()">Печать / PDF</button>
+  </div>
+</div>
+
+<div class="page">
+  <div class="sheet" id="sheet">
+    <header>
+      <div>
+        <div class="eyebrow">Wi-KiNG · расчёты с трактористом</div>
+        <h1>Трактор и Максим</h1>
+      </div>
+      <div class="meta" id="headerMeta">
+        <div>Ожидает авторизации</div>
+        <div id="headerSub">Для просмотра нажмите «Обновить из таблицы»</div>
+      </div>
+    </header>
+
+    <div class="totals">
+      <div class="tot">
+        <div class="lbl">Долг Максима за трактор</div>
+        <div class="val" id="kpiTractorVal">—</div>
+        <div class="sub" id="kpiTractorSub">—</div>
+      </div>
+      <div class="tot">
+        <div class="lbl">Компания должна выдать Максиму</div>
+        <div class="val" id="kpiMaximVal">—</div>
+        <div class="sub" id="kpiMaximSub">—</div>
+      </div>
+    </div>
+
+    <h2>Движение денег по трактору <small>новое сверху · + увеличивает долг · − гасит</small></h2>
+    <div class="tw">
+      <table>
+        <colgroup><col class="c-d"><col class="c-op"><col class="c-s"><col class="c-b"></colgroup>
+        <thead>
+          <tr><th>Дата</th><th>Операция и примечание</th><th class="n">Изменение, ₽</th><th class="n">Остаток, ₽</th></tr>
+        </thead>
+        <tbody id="tblTractor">
+          <tr><td colspan="4" class="empty-msg">Нажмите «Обновить из таблицы» и введите пароль для загрузки данных</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Движение денег по Максиму <small>новое сверху · + начислено · − выплачено или зачтено</small></h2>
+    <div class="tw">
+      <table>
+        <colgroup><col class="c-d"><col class="c-op"><col class="c-s"></colgroup>
+        <thead>
+          <tr><th>Дата</th><th>Операция и примечание</th><th class="n">Сумма, ₽</th></tr>
+        </thead>
+        <tbody id="tblMaxim">
+          <tr><td colspan="3" class="empty-msg">Нажмите «Обновить из таблицы» и введите пароль для загрузки данных</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="notes" id="notesBox">
+      <h3>Примечания и справочные показатели</h3>
+      <ul id="notesList"></ul>
+    </div>
+
+    <footer>
+      <div>Источник: Реестр «Трактор и Максим» (защищённый шлюз)</div>
+      <div id="footerSync">Синхронизация: не выполнялась</div>
+    </footer>
+  </div>
+</div>
+
+<script>
+var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytasj7T-WwM9NmpzKHfuQTgEj7DdkZFriJl1f-GxurcXqJZYHV1g_UGp4boJL538cqkg/exec";
+var REPORT_KEY = "tractor";
+var SESSION_KEY = "wiking_report_pass";
+
+function zoomSheet() {
+  var s = document.getElementById("sheet");
+  if (!s) return;
+  s.style.zoom = "";
+  s.style.transform = "";
+  var k = (document.documentElement.clientWidth - 32) / s.offsetWidth;
+  if (k < 1) {
+    if (typeof CSS !== "undefined" && CSS.supports && CSS.supports("zoom", "1")) {
+      s.style.zoom = k;
+    } else {
+      s.style.transformOrigin = "top left";
+      s.style.transform = "scale(" + k + ")";
+    }
+  }
+}
+
+function setStatus(state, text) {
+  var dot = document.getElementById("tbDot");
+  var st = document.getElementById("tbStatus");
+  var tx = document.getElementById("syncText");
+  dot.className = "tb-dot" + (state ? " " + state : "");
+  st.className = "tb-status" + (state === "err" ? " err" : "");
+  tx.textContent = text;
+}
+
+function esc(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function parseNum(val) {
+  if (val == null) return null;
+  var s = String(val).replace(/\u00a0/g, "").replace(/\s+/g, "").replace(/\u2212/g, "-").replace(/,/g, ".");
+  if (!s || s === "-" || s === "—") return null;
+  var n = Number(s);
+  return isNaN(n) ? null : n;
+}
+
+function fmtMoney(val, showPlus) {
+  var n = typeof val === "number" ? val : parseNum(val);
+  if (n === null) return esc(val || "—");
+  var absStr = Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+  if (n < 0) return "\u2212" + absStr;
+  if (n > 0 && showPlus) return "+" + absStr;
+  return absStr;
+}
+
+function wipeScreen(msg) {
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+  document.getElementById("kpiTractorVal").textContent = "—";
+  document.getElementById("kpiTractorSub").textContent = "—";
+  document.getElementById("kpiMaximVal").textContent = "—";
+  document.getElementById("kpiMaximSub").textContent = "—";
+  document.getElementById("headerMeta").innerHTML = "<div>Данные очищены</div><div>Для просмотра нажмите «Обновить из таблицы»</div>";
+  document.getElementById("tblTractor").innerHTML = '<tr><td colspan="4" class="empty-msg">Данные очищены. Введите пароль доступа для загрузки.</td></tr>';
+  document.getElementById("tblMaxim").innerHTML = '<tr><td colspan="3" class="empty-msg">Данные очищены. Введите пароль доступа для загрузки.</td></tr>';
+  document.getElementById("notesBox").style.display = "none";
+  document.getElementById("notesList").innerHTML = "";
+  document.getElementById("footerSync").textContent = "Синхронизация: очищено";
+  setStatus("err", msg || "Данные очищены");
+  zoomSheet();
+}
+
+function renderReport(payload) {
+  var tabs = payload.tabs || {};
+  var tabNames = Object.keys(tabs);
+  if (!tabNames.length) {
+    setStatus("err", "Ошибка: таблица не вернула листы");
+    return;
+  }
+  var rows = tabs[tabNames[0]] || [];
+  if (rows.length < 5) {
+    setStatus("err", "Ошибка: получено недостаточно строк (" + rows.length + ")");
+    return;
+  }
+
+  var subTitle = (rows[0] && rows[0][1]) ? rows[0][1] : "";
+  var kpi = {};
+  var section = "kpi";
+  var tractorRows = [];
+  var maximRows = [];
+  var recRows = [];
+
+  for (var i = 1; i < rows.length; i++) {
+    var r = rows[i] || [];
+    var c0 = String(r[0] || "").trim();
+    var c1 = String(r[1] || "").trim();
+    var c2 = String(r[2] || "").trim();
+    var c3 = String(r[3] || "").trim();
+    var c4 = String(r[4] || "").trim();
+
+    if (!c0 && !c1 && !c2 && !c3 && !c4) continue;
+
+    if (c0.indexOf("ДВИЖЕНИЕ ДЕНЕГ ПО ТРАКТОРУ") === 0) {
+      section = "tractor";
+      continue;
+    }
+    if (c0.indexOf("ДВИЖЕНИЕ ДЕНЕГ ПО МАКСИМУ") === 0) {
+      section = "maxim";
+      continue;
+    }
+    if (c0.indexOf("РЕКОМЕНДАЦИИ И ПРИМЕЧАНИЯ") === 0) {
+      section = "notes";
+      continue;
+    }
+
+    if (section === "kpi") {
+      if (c0 === "Показатель") continue;
+      kpi[c0] = { val: c1, note: c2 };
+    } else if (section === "tractor") {
+      if (c0 === "Дата") continue;
+      tractorRows.push({ d: c0, op: c1, note: c2, delta: c3, bal: c4 });
+    } else if (section === "maxim") {
+      if (c0 === "Дата") continue;
+      maximRows.push({ d: c0, op: c1, note: c2, sum: c3 });
+    } else if (section === "notes") {
+      if (c1 || c0) recRows.push(c1 || c0);
+    }
+  }
+
+  document.getElementById("headerMeta").innerHTML =
+    "<div>Актуально: <strong>" + esc(payload.updatedAt || "") + " МСК</strong></div>" +
+    "<div>" + esc(subTitle) + "</div>";
+
+  var tDebt = kpi["Долг Максима за трактор"];
+  if (tDebt) {
+    document.getElementById("kpiTractorVal").textContent = fmtMoney(tDebt.val, false) + " ₽";
+    document.getElementById("kpiTractorSub").textContent = tDebt.note || "";
+  }
+  var mDebt = kpi["Компания должна выдать Максиму"];
+  if (mDebt) {
+    document.getElementById("kpiMaximVal").textContent = fmtMoney(mDebt.val, false) + " ₽";
+    document.getElementById("kpiMaximSub").textContent = mDebt.note || "";
+  }
+
+  var htmlT = "";
+  for (var j = 0; j < tractorRows.length; j++) {
+    var tr = tractorRows[j];
+    var isSum = tr.d.indexOf("Итого") === 0;
+    var numD = parseNum(tr.delta);
+    var clsD = "n";
+    if (!isSum && numD !== null) {
+      if (numD > 0) clsD += " plus";
+      else if (numD < 0) clsD += " minus";
+    }
+    var opText = isSum ? esc(tr.d) : esc(tr.op);
+    var noteHtml = tr.note ? ' <span class="note">· ' + esc(tr.note) + "</span>" : "";
+    htmlT += "<tr" + (isSum ? ' class="sum"' : "") + ">" +
+      '<td class="d">' + (isSum ? "" : esc(tr.d)) + "</td>" +
+      '<td class="op">' + opText + noteHtml + "</td>" +
+      '<td class="' + clsD + '">' + fmtMoney(tr.delta, !isSum) + "</td>" +
+      '<td class="n">' + fmtMoney(tr.bal, false) + "</td>" +
+      "</tr>";
+  }
+  document.getElementById("tblTractor").innerHTML = htmlT || '<tr><td colspan="4" class="empty-msg">Нет записей</td></tr>';
+
+  var htmlM = "";
+  for (var k = 0; k < maximRows.length; k++) {
+    var mr = maximRows[k];
+    var isSumM = mr.d.indexOf("Итого") === 0;
+    var numS = parseNum(mr.sum);
+    var clsS = "n";
+    if (!isSumM && numS !== null) {
+      if (numS > 0) clsS += " plus";
+      else if (numS < 0) clsS += " minus";
+    }
+    var isSporno = mr.note.indexOf("СПОРНО") === 0;
+    var cleanNote = isSporno ? mr.note.replace(/^СПОРНО:\s*/i, "") : mr.note;
+    var tagHtml = isSporno ? '<span class="tag">СПОРНО</span>' : "";
+    var opTextM = isSumM ? esc(mr.d) : esc(mr.op);
+    var noteHtmlM = cleanNote ? ' <span class="note">· ' + esc(cleanNote) + "</span>" : "";
+    htmlM += "<tr" + (isSumM ? ' class="sum"' : "") + ">" +
+      '<td class="d">' + (isSumM ? "" : esc(mr.d)) + "</td>" +
+      '<td class="op">' + tagHtml + opTextM + noteHtmlM + "</td>" +
+      '<td class="' + clsS + '">' + fmtMoney(mr.sum, !isSumM) + "</td>" +
+      "</tr>";
+  }
+  document.getElementById("tblMaxim").innerHTML = htmlM || '<tr><td colspan="3" class="empty-msg">Нет записей</td></tr>';
+
+  var notesArr = [];
+  var kpiKeys = Object.keys(kpi);
+  for (var x = 0; x < kpiKeys.length; x++) {
+    var key = kpiKeys[x];
+    if (key === "Долг Максима за трактор" || key === "Компания должна выдать Максиму") continue;
+    var item = kpi[key];
+    notesArr.push("<strong>" + esc(key) + ":</strong> " + fmtMoney(item.val, false) + " ₽" + (item.note ? " (" + esc(item.note) + ")" : ""));
+  }
+  for (var y = 0; y < recRows.length; y++) {
+    notesArr.push(esc(recRows[y]));
+  }
+  if (notesArr.length) {
+    document.getElementById("notesList").innerHTML = notesArr.map(function(t) { return "<li>" + t + "</li>"; }).join("");
+    document.getElementById("notesBox").style.display = "block";
+  } else {
+    document.getElementById("notesBox").style.display = "none";
+  }
+
+  document.getElementById("footerSync").textContent = "Синхронизировано: " + (payload.updatedAt || "") + " МСК";
+  setStatus("ok", "Обновлено из таблицы · " + (payload.updatedAt || ""));
+  zoomSheet();
+}
+
+function loadFromGateway(forcePrompt) {
+  var pass = "";
+  try { pass = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+
+  if (!pass || forcePrompt) {
+    var entered = window.prompt("Введите пароль доступа к отчёту «Трактор и Максим»:", pass);
+    if (entered === null) return;
+    pass = entered.trim();
+    if (!pass) {
+      setStatus("err", "Пароль не введён");
+      return;
+    }
+  }
+
+  var btn = document.getElementById("btnRefresh");
+  btn.disabled = true;
+  btn.classList.add("busy");
+  setStatus("loading", "Загрузка данных из закрытой таблицы (до 35 сек)...");
+
+  var finished = false;
+  var cbName = "__jsonpCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+  var scriptEl = document.createElement("script");
+  var abortCtrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+
+  var timer = setTimeout(function() {
+    finishWithError("Таймаут (35 сек). Откройте файл через браузер по ссылке или проверьте сеть.");
+  }, 35000);
+
+  function cleanup() {
+    clearTimeout(timer);
+    if (abortCtrl) { try { abortCtrl.abort(); } catch (e) {} }
+    if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+  }
+
+  function finishWithError(msg) {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    btn.disabled = false;
+    btn.classList.remove("busy");
+    setStatus("err", msg);
+  }
+
+  function handlePayload(resp) {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    btn.disabled = false;
+    btn.classList.remove("busy");
+
+    if (!resp || typeof resp !== "object") {
+      setStatus("err", "Некорректный ответ сервера");
+      return;
+    }
+    if (resp.status === "wipe") {
+      wipeScreen("Экран очищен по паролю безопасности");
+      return;
+    }
+    if (resp.status === "auth_error") {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      setStatus("err", resp.message || "Неверный пароль");
+      return;
+    }
+    if (resp.status !== "ok") {
+      setStatus("err", resp.message || "Ошибка чтения таблицы");
+      return;
+    }
+
+    try { sessionStorage.setItem(SESSION_KEY, pass); } catch (e) {}
+    renderReport(resp);
+  }
+
+  // Канал 1: JSONP (работает без CORS, в том числе с локальных файлов)
+  window[cbName] = function(resp) {
+    handlePayload(resp);
+  };
+
+  var baseUrl = SCRIPT_URL +
+    "?report=" + encodeURIComponent(REPORT_KEY) +
+    "&pass=" + encodeURIComponent(pass) +
+    "&_t=" + Date.now();
+
+  scriptEl.src = baseUrl + "&callback=" + encodeURIComponent(cbName);
+  document.head.appendChild(scriptEl);
+
+  // Канал 2: параллельный прямой fetch JSON (страхует, если content:// блокирует тег <script>)
+  if (typeof fetch === "function") {
+    var fetchOpts = { method: "GET", mode: "cors", redirect: "follow", cache: "no-store" };
+    if (abortCtrl) fetchOpts.signal = abortCtrl.signal;
+    fetch(baseUrl, fetchOpts)
+      .then(function(r) { return r.json(); })
+      .then(function(data) { handlePayload(data); })
+      .catch(function() { /* ждём ответа JSONP или общего таймаута */ });
+  }
+}
+
+document.getElementById("btnRefresh").addEventListener("click", function() {
+  loadFromGateway(true);
+});
+
+window.addEventListener("resize", zoomSheet);
+window.addEventListener("load", function() {
+  zoomSheet();
+  var saved = "";
+  try { saved = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+  if (saved) loadFromGateway(false);
+});
+</script>
+</body>
+</html>
