@@ -310,7 +310,9 @@ function onGatewaySuccess(resp) {
  var kad = iKad >= 0 ? String(r[iKad] || "").trim() : "";
  var st = iSt >= 0 ? String(r[iSt] || "").trim() : "";
  if (!uch && !kad && !st) continue;
- if (uch.toUpperCase() === "ИТОГО" || st.toUpperCase() === "ИТОГО") continue;
+ var uchUp = uch.toUpperCase();
+ var stUp = st.toUpperCase();
+ if (uchUp === "ИТОГО" || uchUp.indexOf("ИТОГО") === 0 || stUp === "ИТОГО" || stUp.indexOf("ИТОГО") === 0) continue;
  items.push({
  uch: uch,
  kad: kad,
@@ -352,6 +354,8 @@ function onGatewaySuccess(resp) {
  roads.push(it);
  } else if (stl.indexOf("ожидается оплата") !== -1) {
  unpaid.push(it);
+ } else if (stl.indexOf("не продан") !== -1 || stl.indexOf("в реализации") !== -1) {
+ unsold.push(it);
  } else if (stl.indexOf("продан") !== -1) {
  sold.push(it);
  } else {
@@ -420,7 +424,7 @@ function onGatewaySuccess(resp) {
  }).join("");
  return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(pos) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th class="r" style="width:58px">Пл., м²</th><th style="width:94px">Собственник</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
  }).join("");
- html += '<details class="sec-acc" id="sec-unsold"><summary><span><span class="caret">▸</span> 3. Непроданные участки в реализации</span><span class="sec-meta">' + unsold.length + ' участков (' + fmtInt(unsoldArea) + ' м²)</span></summary><div class="sec-body">' + unsoldGroupsHtml + '</div></details>';
+ html += '<details class="sec-acc" id="sec-unsold"><summary><span><span class="caret">▸</span> 3. Непроданные участки в реализации</span><span class="sec-meta">' + unsold.length + ' участков (' + fmtInt(unsoldArea) + ' м²)</span></summary><div class="sec-body">' + (unsoldGroupsHtml || '<table><tbody><tr><td class="empty-msg">Нет непроданных участков</td></tr></tbody></table>') + '</div></details>';
 
  // 4. Строящиеся дома (лист «Строящиеся дома») + Реестр готовых домов (лист «Реестр домов»)
  var bldHtml = "";
