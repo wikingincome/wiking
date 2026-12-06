@@ -203,6 +203,17 @@ function fmtInt(n) {
 function fmtHa(n) {
  return (n / 10000).toFixed(4).replace(".", ",");
 }
+function fmtSot(areaM2) {
+ if (!areaM2 || areaM2 <= 0) return "—";
+ return (areaM2 / 100).toFixed(2) + " сот.";
+}
+function fmtPricePerSotTr(totalBludovRub, areaM2) {
+ if (!areaM2 || areaM2 <= 0 || !totalBludovRub || totalBludovRub <= 0) return "—";
+ var sot = areaM2 / 100;
+ var tr = totalBludovRub / sot / 1000;
+ var valStr = (Math.abs(tr - Math.round(tr)) < 0.05) ? String(Math.round(tr)) : tr.toFixed(1).replace(/\.0$/, "");
+ return valStr + "тр";
+}
 
 function wipeScreen(msg) {
  document.getElementById("kpiUnsold").textContent = "—";
@@ -280,7 +291,6 @@ function formatPlotWithParents(rawNum, rawSrc, rawForm, rawNote) {
  function addNumsFromText(txt) {
  var str = String(txt || "").trim();
  if (!str) return;
- // Ищем 4-значные номера после двоеточия в кадастровых номерах или отдельные 4-значные числа
  var cadMatches = str.match(/:\d{4}\b/g);
  if (cadMatches) {
  cadMatches.forEach(function(cm) {
@@ -291,7 +301,6 @@ function formatPlotWithParents(rawNum, rawSrc, rawForm, rawNote) {
  var plainMatches = str.match(/\b\d{4}\b/g);
  if (plainMatches) {
  plainMatches.forEach(function(pm) {
- // Исключаем годы 2019..2030 и 0000/1570 и т.п. из кадастровых кварталов
  if (pm === main4 || seen[pm]) return;
  if (/^20[1-3]\d$/.test(pm)) return;
  if (str.indexOf(":" + pm + ":") !== -1 || str.indexOf(pm + ":") !== -1) return;
@@ -631,7 +640,7 @@ function onGatewaySuccess(resp) {
  // 5. Доплата Блудову по ДС не произведена
  // Участки в посёлках Боброво, Белкино, Лисички, Викинг (Куйвозовское с.п.), по которым с Блудовым не подписано ДС
  var bHtml = "";
- var bCnt = 0, bPaidSum = 0, bRemSum = 0;
+ var bCnt = 0, bAreaSum = 0, bPaidSum = 0, bRemSum = 0;
  var bludSeen = {};
 
  if (bludovRows.length > 1) {
@@ -641,6 +650,8 @@ function onGatewaySuccess(resp) {
  if (biUchB < 0) biUchB = 2;
  var biSrcB = colIdx(blHdr, ["исходные"]);
  var biKadB = colIdx(blHdr, ["кадастровый"]);
+ var biAreaB = colIdx(blHdr, ["площадь"]);
+ var biFullDsB = colIdx(blHdr, ["цена по дс", "полная стоимость"]);
  var biPaidB = colIdx(blHdr, ["заплатили блудову", "оплачено", "заплатили"]);
  var biLeftB = colIdx(blHdr, ["осталось доплатить", "остаток"]);
  var biNoteB = colIdx(blHdr, ["примечание", "статус дс / примечание"]);
@@ -656,7 +667,6 @@ function onGatewaySuccess(resp) {
  var noteStrB = biNoteB >= 0 ? String(br[biNoteB] || "").trim() : "";
  var stComb = (catStr + " " + noteStrB).toLowerCase();
 
- // Только участки, по которым с Блудовым НЕ подписано ДС
  if (stComb.indexOf("не подписан") === -1) continue;
 
  var mainUch4 = extract4Digits(rawUchB);
@@ -665,7 +675,6 @@ function onGatewaySuccess(resp) {
  var posB = pInfo ? pInfo.pos : "";
  var villageB = mapVillageName(posB);
 
- // Фильтр по посёлкам Боброво, Белкино, Лисички, Викинг (Куйвозовское с.п. / 47:07:0157001)
  var isTargetVillage = (
  villageB.indexOf("Боброво") !== -1 ||
  villageB.indexOf("Белкино") !== -1 ||
@@ -680,23 +689,27 @@ function onGatewaySuccess(resp) {
  var fullNoteB = noteStrB + " " + (pInfo ? pInfo.note : "");
  var numLabel = formatPlotWithParents(rawUchB, srcB, formB, fullNoteB);
 
+ var areaValB = (biAreaB >= 0 ? parseNum(br[biAreaB]) : 0) || (pInfo ? pInfo.area : 0);
  var paidValB = biPaidB >= 0 ? parseNum(br[biPaidB]) : (pInfo ? pInfo.paidBlud : 0);
  var leftValB = biLeftB >= 0 ? parseNum(br[biLeftB]) : (pInfo ? pInfo.blud : 0);
+ var fullDsValB = (biFullDsB >= 0 ? parseNum(br[biFullDsB]) : 0) || (paidValB + leftValB);
 
  bludSeen[mainUch4] = true;
  bCnt++;
+ bAreaSum += areaValB;
  bPaidSum += paidValB;
  bRemSum += leftValB;
 
  bHtml += '<tr>' +
  '<td class="n mono">' + esc(numLabel) + '</td>' +
+ '<td class="r">' + fmtSot(areaValB) + '</td>' +
+ '<td class="r">' + fmtPricePerSotTr(fullDsValB, areaValB) + '</td>' +
  '<td class="r">' + fmtMoney0(paidValB) + '</td>' +
  '<td class="r" style="color:var(--warn);font-weight:700">' + fmtMoney0(leftValB) + '</td>' +
  '</tr>';
  }
  }
 
- // Дополнительно проверяем основной лист «Реестр участков (все 951)» на случай участков без подписанного ДС, не попавших на вкладку Блудова
  items.forEach(function(it) {
  var stl = it.st.toLowerCase();
  var ownLow = it.own.toLowerCase();
@@ -717,22 +730,26 @@ function onGatewaySuccess(resp) {
 
  bludSeen[d4] = true;
  var nLabel = formatPlotWithParents(it.uch, it.src, it.form, it.note);
+ var fullDsIt = it.paidBlud + it.blud;
  bCnt++;
+ bAreaSum += it.area;
  bPaidSum += it.paidBlud;
  bRemSum += it.blud;
 
  bHtml += '<tr>' +
  '<td class="n mono">' + esc(nLabel) + '</td>' +
+ '<td class="r">' + fmtSot(it.area) + '</td>' +
+ '<td class="r">' + fmtPricePerSotTr(fullDsIt, it.area) + '</td>' +
  '<td class="r">' + fmtMoney0(it.paidBlud) + '</td>' +
  '<td class="r" style="color:var(--warn);font-weight:700">' + fmtMoney0(it.blud) + '</td>' +
  '</tr>';
  });
 
  if (bCnt > 0) {
- bHtml += '<tr class="sum"><td>Итого без подписанного ДС (' + bCnt + ' уч.)</td><td class="r">' + fmtMoney0(bPaidSum) + '</td><td class="r">' + fmtMoney0(bRemSum) + '</td></tr>';
+ bHtml += '<tr class="sum"><td>Итого без подписанного ДС (' + bCnt + ' уч.)</td><td class="r">' + fmtSot(bAreaSum) + '</td><td class="r">—</td><td class="r">' + fmtMoney0(bPaidSum) + '</td><td class="r">' + fmtMoney0(bRemSum) + '</td></tr>';
  }
 
- html += '<details class="sec-acc" id="sec-bludov"><summary><span><span class="caret">▸</span> 5. Доплата Блудову по ДС не произведена</span><span class="sec-meta">' + bCnt + ' участков · остаток ' + fmtMoney0(bRemSum) + '</span></summary><div class="sec-body"><table><thead><tr><th>Номер участка</th><th class="r" style="width:130px">Оплачено Блудову</th><th class="r" style="width:130px">Осталось оплатить</th></tr></thead><tbody>' + (bHtml || '<tr><td colspan="3" class="empty-msg">Нет участков с неподписанным ДС</td></tr>') + '</tbody></table></div></details>';
+ html += '<details class="sec-acc" id="sec-bludov"><summary><span><span class="caret">▸</span> 5. Доплата Блудову по ДС не произведена</span><span class="sec-meta">' + bCnt + ' участков · ' + fmtSot(bAreaSum) + ' · остаток ' + fmtMoney0(bRemSum) + '</span></summary><div class="sec-body"><table><thead><tr><th>Номер участка</th><th class="r" style="width:92px">Площадь, сот.</th><th class="r" style="width:92px">Цена за сотку</th><th class="r" style="width:115px">Оплачено Блудову</th><th class="r" style="width:115px">Осталось оплатить</th></tr></thead><tbody>' + (bHtml || '<tr><td colspan="5" class="empty-msg">Нет участков с неподписанным ДС</td></tr>') + '</tbody></table></div></details>';
 
  // 6. Дороги (ЗОП)
  var rArea = roads.reduce(function(s, x) { return s + x.area; }, 0);
