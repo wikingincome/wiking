@@ -334,15 +334,21 @@ function onGatewaySuccess(resp) {
  }
 
  var stMap = {};
- var totCnt = 0, totArea = 0, totDebt = 0, totBlud = 0;
+ var totDebt = 0, totBlud = 0;
  var unsold = [], unpaid = [], sold = [], roads = [], reorg = [];
 
  items.forEach(function(it) {
  var stl = it.st.toLowerCase();
- var grpKey = it.st;
- if (stl.indexOf("реорганизован") === 0) {
+ var ownLow = it.own.toLowerCase();
+ var isReorg = (stl.indexOf("реорганизован") !== -1 || stl.indexOf("архив") !== -1 || ownLow.indexOf("ранее был") !== -1);
+
+ if (isReorg) {
  reorg.push(it);
- } else if (stl.indexOf("дорога") !== -1 || stl.indexOf("зоп") !== -1) {
+ return;
+ }
+
+ var grpKey = it.st;
+ if (stl.indexOf("дорога") !== -1 || stl.indexOf("зоп") !== -1) {
  roads.push(it);
  } else if (stl.indexOf("ожидается оплата") !== -1) {
  unpaid.push(it);
@@ -357,13 +363,20 @@ function onGatewaySuccess(resp) {
  stMap[grpKey].area += it.area;
  stMap[grpKey].debt += it.debt;
  stMap[grpKey].blud += it.blud;
- totCnt++; totArea += it.area; totDebt += it.debt; totBlud += it.blud;
+ totDebt += it.debt;
+ totBlud += it.blud;
+ });
+
+ var actCnt = 0, actArea = 0;
+ Object.keys(stMap).forEach(function(k) {
+ actCnt += stMap[k].cnt;
+ actArea += stMap[k].area;
  });
 
  var unsoldArea = unsold.reduce(function(s, x) { return s + x.area; }, 0);
  var soldArea = sold.reduce(function(s, x) { return s + x.area; }, 0);
 
- document.getElementById("subPortfolio").textContent = "Портфель: " + totCnt + " объектов (" + fmtHa(totArea) + " га)";
+ document.getElementById("subPortfolio").textContent = "Активный портфель: " + actCnt + " объектов (" + fmtHa(actArea) + " га)" + (reorg.length ? " · реорганизовано: " + reorg.length + " уч. (раздел 8)" : "");
  document.getElementById("kpiUnsold").textContent = unsold.length + " уч.";
  document.getElementById("kpiUnsoldSub").textContent = "Не продано (" + fmtHa(unsoldArea) + " га)";
  document.getElementById("kpiSold").textContent = sold.length + " уч.";
@@ -374,14 +387,14 @@ function onGatewaySuccess(resp) {
 
  var html = "";
 
- // 1. Сводка
+ // 1. Сводка (только активные объекты; реорганизованные и архивные вынесены в раздел 8)
  var sumRowsHtml = Object.keys(stMap).map(function(k) {
  var v = stMap[k];
- var pct = totCnt ? (v.cnt * 100 / totCnt).toFixed(1).replace(".", ",") + "%" : "0%";
+ var pct = actCnt ? (v.cnt * 100 / actCnt).toFixed(1).replace(".", ",") + "%" : "0%";
  return "<tr><td><b>" + esc(k) + "</b></td><td class='r'>" + v.cnt + " шт.</td><td class='r'>" + pct + "</td><td class='r'>" + fmtInt(v.area) + " м²</td><td class='r'>" + fmtHa(v.area) + " га</td><td class='r'>" + fmtMoney0(v.debt) + "</td><td class='r'>" + fmtMoney0(v.blud) + "</td></tr>";
  }).join("");
- sumRowsHtml += "<tr class='sum'><td>ИТОГО ПО ПОРТФЕЛЮ</td><td class='r'>" + totCnt + " шт.</td><td class='r'>100,0%</td><td class='r'>" + fmtInt(totArea) + " м²</td><td class='r'>" + fmtHa(totArea) + " га</td><td class='r'>" + fmtMoney0(totDebt) + "</td><td class='r'>" + fmtMoney0(totBlud) + "</td></tr>";
- html += '<details class="sec-acc" id="sec-summary" open><summary><span><span class="caret">▸</span> 1. Общая структура портфеля</span><span class="sec-meta">Всего ' + totCnt + ' объектов · ' + fmtInt(totArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Статус объекта</th><th class="r">Кол-во</th><th class="r">Доля</th><th class="r">Площадь, м²</th><th class="r">Площадь, га</th><th class="r">Долг клиентов</th><th class="r">Остаток Блудову</th></tr></thead><tbody>' + sumRowsHtml + '</tbody></table></div></details>';
+ sumRowsHtml += "<tr class='sum'><td>ИТОГО АКТИВНЫЙ ПОРТФЕЛЬ</td><td class='r'>" + actCnt + " шт.</td><td class='r'>100,0%</td><td class='r'>" + fmtInt(actArea) + " м²</td><td class='r'>" + fmtHa(actArea) + " га</td><td class='r'>" + fmtMoney0(totDebt) + "</td><td class='r'>" + fmtMoney0(totBlud) + "</td></tr>";
+ html += '<details class="sec-acc" id="sec-summary" open><summary><span><span class="caret">▸</span> 1. Общая структура портфеля</span><span class="sec-meta">Активных ' + actCnt + ' объектов · ' + fmtInt(actArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Статус объекта</th><th class="r">Кол-во</th><th class="r">Доля</th><th class="r">Площадь, м²</th><th class="r">Площадь, га</th><th class="r">Долг клиентов</th><th class="r">Остаток Блудову</th></tr></thead><tbody>' + sumRowsHtml + '</tbody></table></div></details>';
 
  // 2. Ожидают оплаты
  var uCost = 0, uPaid = 0, uDebt = 0, uBlud = 0;
@@ -507,11 +520,15 @@ function onGatewaySuccess(resp) {
  }).join("");
  html += '<details class="sec-acc" id="sec-sold"><summary><span><span class="caret">▸</span> 7. Все проданные ранее участки</span><span class="sec-meta">' + sold.length + ' участков · ' + fmtInt(soldArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Посёлок</th><th class="r">Пл., м²</th><th>Покупатель</th><th>Продажа</th><th>Договор</th></tr></thead><tbody>' + sHtml + '</tbody></table></div></details>';
 
- // 8. Реорганизованные
+ // 8. Реорганизованные и архивные исходные участки
+ var reArea = reorg.reduce(function(s, x) { return s + x.area; }, 0);
  var reHtml = reorg.map(function(it) {
- return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td><span class="badge">' + esc(it.st) + '</span></td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
+ return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td><span class="badge dim">' + esc(it.st) + '</span></td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
  }).join("");
- html += '<details class="sec-acc" id="sec-reorg"><summary><span><span class="caret">▸</span> 8. Реорганизованные и архивные исходные участки</span><span class="sec-meta">' + reorg.length + ' участков</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Посёлок</th><th class="r">Пл., м²</th><th>Статус</th><th>Примечание</th></tr></thead><tbody>' + reHtml + '</tbody></table></div></details>';
+ if (reorg.length) {
+ reHtml += '<tr class="sum"><td colspan="3">Итого реорганизованных / архивных (' + reorg.length + ' уч.)</td><td class="r">' + fmtInt(reArea) + ' м²</td><td colspan="2">' + fmtHa(reArea) + ' га (исключены из активного портфеля)</td></tr>';
+ }
+ html += '<details class="sec-acc" id="sec-reorg"><summary><span><span class="caret">▸</span> 8. Реорганизованные и архивные исходные участки</span><span class="sec-meta">' + reorg.length + ' участков · ' + fmtInt(reArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th style="width:62px">Уч. №</th><th style="width:128px">Кадастровый номер</th><th style="width:120px">Посёлок</th><th class="r" style="width:62px">Пл., м²</th><th style="width:165px">Статус реорганизации</th><th>Примечание</th></tr></thead><tbody>' + (reHtml || '<tr><td colspan="6" class="empty-msg">Нет записей</td></tr>') + '</tbody></table></div></details>';
 
  document.getElementById("sectionsContainer").innerHTML = html;
  var ts = resp.updatedAt || "";
