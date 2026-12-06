@@ -270,6 +270,19 @@ function colIdx(hdr, variants) {
  return -1;
 }
 
+function normalizeOwnerName(raw) {
+ var s = String(raw || "").trim();
+ if (!s) return "Собственник не указан";
+ var low = s.toLowerCase();
+ if (low.indexOf("молчанов") !== -1 && (low.indexOf("рез") !== -1 || low.indexOf("р.") !== -1)) {
+ return "Молчанова Резеда";
+ }
+ if (low.indexOf("новиков") !== -1 && (low.indexOf("анаст") !== -1 || low.indexOf("а.") !== -1)) {
+ return "Новикова Анастасия";
+ }
+ return s;
+}
+
 function onGatewaySuccess(resp) {
  var tabs = resp.tabs || {};
  var mainRows = tabs["Реестр участков (все 951)"] || tabs[Object.keys(tabs)[0]] || [];
@@ -411,7 +424,10 @@ function onGatewaySuccess(resp) {
 
  // 3. Не проданные: две таблицы/группировки — 3.1 по посёлкам и 3.2 по собственникам
  var byPos = {};
- var byOwn = {};
+ var byOwn = {
+ "Молчанова Резеда": { list: [], area: 0, blud: 0 },
+ "Новикова Анастасия": { list: [], area: 0, blud: 0 }
+ };
  unsold.forEach(function(it) {
  var posKey = it.pos || "Посёлок не определён";
  if (!byPos[posKey]) byPos[posKey] = { list: [], area: 0, blud: 0 };
@@ -419,7 +435,7 @@ function onGatewaySuccess(resp) {
  byPos[posKey].area += it.area;
  byPos[posKey].blud += it.blud;
 
- var ownKey = it.own || "Собственник не указан";
+ var ownKey = normalizeOwnerName(it.own);
  if (!byOwn[ownKey]) byOwn[ownKey] = { list: [], area: 0, blud: 0 };
  byOwn[ownKey].list.push(it);
  byOwn[ownKey].area += it.area;
@@ -434,11 +450,14 @@ function onGatewaySuccess(resp) {
  return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(pos) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th class="r" style="width:58px">Пл., м²</th><th style="width:94px">Собственник</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
  }).join("");
 
- var unsoldByOwnHtml = Object.keys(byOwn).sort(function(a, b) { return byOwn[b].list.length - byOwn[a].list.length; }).map(function(own) {
+ var unsoldByOwnHtml = Object.keys(byOwn).sort(function(a, b) {
+ if (byOwn[b].list.length !== byOwn[a].list.length) return byOwn[b].list.length - byOwn[a].list.length;
+ return a.localeCompare(b, "ru");
+ }).map(function(own) {
  var g = byOwn[own];
- var trs = g.list.map(function(it) {
+ var trs = g.list.length ? g.list.map(function(it) {
  return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.dtBuy) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg) + '</td><td class="r">' + fmtMoney0(it.blud) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
- }).join("");
+ }).join("") : '<tr><td colspan="8" class="empty-msg">Нет непроданных участков в реализации по этому собственнику</td></tr>';
  return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(own) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th style="width:110px">Посёлок</th><th class="r" style="width:58px">Пл., м²</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
  }).join("");
 
