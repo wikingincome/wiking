@@ -270,6 +270,21 @@ function colIdx(hdr, variants) {
  return -1;
 }
 
+function mapVillageName(rawPos) {
+ var s = String(rawPos || "").trim();
+ if (!s) return "Посёлок не определён";
+ var low = s.toLowerCase();
+ if (low.indexOf("заводск") !== -1) return "Земляничное озеро";
+ if (low.indexOf("куйвозов") !== -1) return "Лисички, Боброво, Белкино, Викинг";
+ if (low.indexOf("лепсар") !== -1) return "Лепсари";
+ if (low.indexOf("пудомяг") !== -1) return "Участки в Бору";
+ if (low.indexOf("краснодолин") !== -1) return "Мамонтовка";
+ if (low.indexOf("удальцов") !== -1) return "Суходольское озеро";
+ if (low.indexOf("ропшин") !== -1 || low.indexOf("ропшис") !== -1) return "Ломоносовский";
+ if (low.indexOf("зеленогор") !== -1) return "Зеленогорск";
+ return s;
+}
+
 function normalizeOwnerName(raw) {
  var s = String(raw || "").trim();
  if (!s) return "Собственник не указан";
@@ -422,18 +437,18 @@ function onGatewaySuccess(resp) {
  unpaidHtml += '<tr class="sum"><td colspan="3">Итого с ожидаемой оплатой (' + unpaid.length + ' уч.)</td><td class="r">' + fmtMoney0(uCost) + '</td><td class="r">' + fmtMoney0(uPaid) + '</td><td class="r">' + fmtMoney0(uDebt) + '</td><td></td><td class="r">' + fmtMoney0(uBlud) + '</td></tr>';
  html += '<details class="sec-acc" id="sec-unpaid"><summary><span><span class="caret">▸</span> 2. Участки проданы, оплата ожидается</span><span class="sec-meta">' + unpaid.length + ' участков · долг ' + fmtMoney0(uDebt) + '</span></summary><div class="sec-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:128px">Кадастровый № / Пл.</th><th>Договор / Покупатель</th><th class="r" style="width:84px">Стоимость</th><th class="r" style="width:82px">Оплачено</th><th class="r" style="width:84px">Долг</th><th style="width:86px">Срок</th><th class="r" style="width:82px">Блудову, ₽</th></tr></thead><tbody>' + unpaidHtml + '</tbody></table></div></details>';
 
- // 3. Не проданные: две таблицы/группировки — 3.1 по посёлкам и 3.2 по собственникам
+ // 3. Не проданные: 3.1 по названиям посёлков и 3.2 по собственникам
  var byPos = {};
  var byOwn = {
  "Молчанова Резеда": { list: [], area: 0, blud: 0 },
  "Новикова Анастасия": { list: [], area: 0, blud: 0 }
  };
  unsold.forEach(function(it) {
- var posKey = it.pos || "Посёлок не определён";
- if (!byPos[posKey]) byPos[posKey] = { list: [], area: 0, blud: 0 };
- byPos[posKey].list.push(it);
- byPos[posKey].area += it.area;
- byPos[posKey].blud += it.blud;
+ var villageName = mapVillageName(it.pos);
+ if (!byPos[villageName]) byPos[villageName] = { list: [], area: 0, blud: 0 };
+ byPos[villageName].list.push(it);
+ byPos[villageName].area += it.area;
+ byPos[villageName].blud += it.blud;
 
  var ownKey = normalizeOwnerName(it.own);
  if (!byOwn[ownKey]) byOwn[ownKey] = { list: [], area: 0, blud: 0 };
@@ -442,12 +457,12 @@ function onGatewaySuccess(resp) {
  byOwn[ownKey].blud += it.blud;
  });
 
- var unsoldByPosHtml = Object.keys(byPos).sort(function(a, b) { return byPos[b].list.length - byPos[a].list.length; }).map(function(pos) {
- var g = byPos[pos];
+ var unsoldByPosHtml = Object.keys(byPos).sort(function(a, b) { return byPos[b].list.length - byPos[a].list.length; }).map(function(village) {
+ var g = byPos[village];
  var trs = g.list.map(function(it) {
  return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.own) + '</td><td>' + esc(it.dtBuy) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg) + '</td><td class="r">' + fmtMoney0(it.blud) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
  }).join("");
- return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(pos) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th class="r" style="width:58px">Пл., м²</th><th style="width:94px">Собственник</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
+ return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(village) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th class="r" style="width:58px">Пл., м²</th><th style="width:94px">Собственник</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
  }).join("");
 
  var unsoldByOwnHtml = Object.keys(byOwn).sort(function(a, b) {
@@ -456,9 +471,9 @@ function onGatewaySuccess(resp) {
  }).map(function(own) {
  var g = byOwn[own];
  var trs = g.list.length ? g.list.map(function(it) {
- return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.dtBuy) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg) + '</td><td class="r">' + fmtMoney0(it.blud) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
+ return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.dtBuy) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg) + '</td><td class="r">' + fmtMoney0(it.blud) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
  }).join("") : '<tr><td colspan="8" class="empty-msg">Нет непроданных участков в реализации по этому собственнику</td></tr>';
- return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(own) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th style="width:110px">Посёлок</th><th class="r" style="width:58px">Пл., м²</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
+ return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(own) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th style="width:118px">Посёлок</th><th class="r" style="width:58px">Пл., м²</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
  }).join("");
 
  var sec3Body = '<div class="sub-h3"><span>3.1. Участки по посёлкам</span><small>' + Object.keys(byPos).length + ' посёлков · ' + unsold.length + ' уч. (' + fmtInt(unsoldArea) + ' м²)</small></div>' +
@@ -555,21 +570,21 @@ function onGatewaySuccess(resp) {
  // 6. Дороги (ЗОП)
  var rArea = roads.reduce(function(s, x) { return s + x.area; }, 0);
  var rHtml = roads.map(function(it) {
- return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.own) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg || it.note) + '</td></tr>';
+ return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.own) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg || it.note) + '</td></tr>';
  }).join("");
  rHtml += '<tr class="sum"><td colspan="3">Итого дороги и ЗОП (' + roads.length + ' уч.)</td><td class="r">' + fmtInt(rArea) + ' м²</td><td colspan="2">' + fmtHa(rArea) + ' га</td></tr>';
  html += '<details class="sec-acc" id="sec-roads"><summary><span><span class="caret">▸</span> 6. Дороги и проезды (ЗОП)</span><span class="sec-meta">' + roads.length + ' участков · ' + fmtInt(rArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Посёлок / массив</th><th class="r">Пл., м²</th><th>Собственник</th><th>Регистрация / основание</th></tr></thead><tbody>' + rHtml + '</tbody></table></div></details>';
 
  // 7. Проданные ранее
  var sHtml = sold.map(function(it) {
- return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.buy) + '</td><td>' + esc(it.dtSell) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.dog) + '</td></tr>';
+ return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.buy) + '</td><td>' + esc(it.dtSell) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.dog) + '</td></tr>';
  }).join("");
  html += '<details class="sec-acc" id="sec-sold"><summary><span><span class="caret">▸</span> 7. Все проданные ранее участки</span><span class="sec-meta">' + sold.length + ' участков · ' + fmtInt(soldArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Посёлок</th><th class="r">Пл., м²</th><th>Покупатель</th><th>Продажа</th><th>Договор</th></tr></thead><tbody>' + sHtml + '</tbody></table></div></details>';
 
  // 8. Реорганизованные и архивные исходные участки
  var reArea = reorg.reduce(function(s, x) { return s + x.area; }, 0);
  var reHtml = reorg.map(function(it) {
- return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.pos) + '</td><td class="r">' + fmtInt(it.area) + '</td><td><span class="badge dim">' + esc(it.st) + '</span></td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
+ return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td><span class="badge dim">' + esc(it.st) + '</span></td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
  }).join("");
  if (reorg.length) {
  reHtml += '<tr class="sum"><td colspan="3">Итого реорганизованных / архивных (' + reorg.length + ' уч.)</td><td class="r">' + fmtInt(reArea) + ' м²</td><td colspan="2">' + fmtHa(reArea) + ' га (исключены из активного портфеля)</td></tr>';
