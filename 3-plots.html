@@ -264,6 +264,51 @@ function basePlotKey(rawObj) {
  return m ? m[1] : s;
 }
 
+function extract4Digits(raw) {
+ var s = String(raw || "").trim();
+ var m = s.match(/(\d{4})\s*$/);
+ if (m) return m[1];
+ var mAny = s.match(/\b(\d{4})\b/);
+ if (mAny) return mAny[1];
+ return s.replace(/\.0$/, "");
+}
+
+function formatPlotWithParents(rawNum, rawSrc, rawForm, rawNote) {
+ var main4 = extract4Digits(rawNum);
+ var parents = [];
+ var seen = {};
+ function addNumsFromText(txt) {
+ var str = String(txt || "").trim();
+ if (!str) return;
+ // Ищем 4-значные номера после двоеточия в кадастровых номерах или отдельные 4-значные числа
+ var cadMatches = str.match(/:\d{4}\b/g);
+ if (cadMatches) {
+ cadMatches.forEach(function(cm) {
+ var d = cm.slice(1);
+ if (d !== main4 && !seen[d]) { seen[d] = true; parents.push(d); }
+ });
+ }
+ var plainMatches = str.match(/\b\d{4}\b/g);
+ if (plainMatches) {
+ plainMatches.forEach(function(pm) {
+ // Исключаем годы 2019..2030 и 0000/1570 и т.п. из кадастровых кварталов
+ if (pm === main4 || seen[pm]) return;
+ if (/^20[1-3]\d$/.test(pm)) return;
+ if (str.indexOf(":" + pm + ":") !== -1 || str.indexOf(pm + ":") !== -1) return;
+ seen[pm] = true;
+ parents.push(pm);
+ });
+ }
+ }
+ addNumsFromText(rawSrc);
+ if (!parents.length) addNumsFromText(rawForm);
+ if (!parents.length && rawNote) {
+ var mObr = String(rawNote).match(/образован из[^.;\n]*/i);
+ if (mObr) addNumsFromText(mObr[0]);
+ }
+ return parents.length ? (main4 + " (" + parents.join(", ") + ")") : main4;
+}
+
 function isHouse100Built(stStr, pctStr) {
  var s = String(stStr || "").toLowerCase();
  var p = String(pctStr || "").toLowerCase();
@@ -292,6 +337,7 @@ function onGatewaySuccess(resp) {
 
  var hdr = mainRows[0].map(function(h) { return String(h || "").trim(); });
  var iUch = colIdx(hdr, ["номер участка"]);
+ var iSrc = colIdx(hdr, ["исходные"]);
  var iKad = colIdx(hdr, ["кадастровый номер"]);
  var iPos = colIdx(hdr, ["посёлок", "массив"]);
  var iType = colIdx(hdr, ["тип объекта"]);
@@ -300,6 +346,7 @@ function onGatewaySuccess(resp) {
  var iOwn = colIdx(hdr, ["собственник"]);
  var iBuy = colIdx(hdr, ["покупатель"]);
  var iDtBuy = colIdx(hdr, ["дата покупки"]);
+ var iForm = colIdx(hdr, ["образование"]);
  var iReg = colIdx(hdr, ["регистрация права"]);
  var iDtSell = colIdx(hdr, ["дата продажи"]);
  var iDog = colIdx(hdr, ["договор с клиентом"]);
@@ -307,7 +354,9 @@ function onGatewaySuccess(resp) {
  var iPaid = colIdx(hdr, ["оплачено клиентом"]);
  var iDebt = colIdx(hdr, ["долг клиента"]);
  var iDue = colIdx(hdr, ["срок расчёта", "дата закрытия"]);
+ var iPaidBlud = colIdx(hdr, ["заплачено блудову"]);
  var iBlud = colIdx(hdr, ["осталось доплатить блудову"]);
+ var iDsSt = colIdx(hdr, ["статус дс с блудовым"]);
  var iNote = colIdx(hdr, ["примечание"]);
 
  var items = [];
@@ -324,6 +373,7 @@ function onGatewaySuccess(resp) {
  if (uchUp === "ИТОГО" || uchUp.indexOf("ИТОГО") === 0 || stUp === "ИТОГО" || stUp.indexOf("ИТОГО") === 0) continue;
  var itemObj = {
  uch: uch,
+ src: iSrc >= 0 ? String(r[iSrc] || "").trim() : "",
  kad: kad,
  pos: (iPos >= 0 ? String(r[iPos] || "").trim() : "") || "Посёлок не определён",
  type: iType >= 0 ? String(r[iType] || "").trim() : "",
@@ -332,6 +382,7 @@ function onGatewaySuccess(resp) {
  own: iOwn >= 0 ? String(r[iOwn] || "").trim() : "",
  buy: iBuy >= 0 ? String(r[iBuy] || "").trim() : "",
  dtBuy: iDtBuy >= 0 ? String(r[iDtBuy] || "").trim() : "",
+ form: iForm >= 0 ? String(r[iForm] || "").trim() : "",
  reg: iReg >= 0 ? String(r[iReg] || "").trim() : "",
  dtSell: iDtSell >= 0 ? String(r[iDtSell] || "").trim() : "",
  dog: iDog >= 0 ? String(r[iDog] || "").trim() : "",
@@ -339,7 +390,9 @@ function onGatewaySuccess(resp) {
  paid: iPaid >= 0 ? parseNum(r[iPaid]) : 0,
  debt: iDebt >= 0 ? parseNum(r[iDebt]) : 0,
  due: iDue >= 0 ? String(r[iDue] || "").trim() : "",
+ paidBlud: iPaidBlud >= 0 ? parseNum(r[iPaidBlud]) : 0,
  blud: iBlud >= 0 ? parseNum(r[iBlud]) : 0,
+ dsSt: iDsSt >= 0 ? String(r[iDsSt] || "").trim() : "",
  note: iNote >= 0 ? String(r[iNote] || "").trim() : ""
  };
  items.push(itemObj);
@@ -347,6 +400,8 @@ function onGatewaySuccess(resp) {
  plotLookup[uch] = itemObj;
  var bk = basePlotKey(uch);
  if (bk && !plotLookup[bk]) plotLookup[bk] = itemObj;
+ var d4 = extract4Digits(uch);
+ if (d4 && !plotLookup[d4]) plotLookup[d4] = itemObj;
  }
  }
 
@@ -445,7 +500,6 @@ function onGatewaySuccess(resp) {
  html += '<details class="sec-acc" id="sec-unsold"><summary><span><span class="caret">▸</span> 3. Непроданные участки в реализации</span><span class="sec-meta">' + unsold.length + ' участков (' + fmtInt(unsoldArea) + ' м²)</span></summary><div class="sec-body">' + (unsoldByPosHtml || '<table><tbody><tr><td class="empty-msg">Нет непроданных участков</td></tr></tbody></table>') + '</div></details>';
 
  // 4. Раздел 4:
- // Справочник финансов по домам (из листа «Строящиеся дома» и «Реестр участков (все 951)»)
  var finByHouse = {};
  var bldHtml = "";
  var bldCnt = 0, bldPriceSum = 0, bldFactSum = 0;
@@ -481,7 +535,6 @@ function onGatewaySuccess(resp) {
  finByHouse[objNum] = { prc: prcVal, fct: fctVal };
  if (bKey && !finByHouse[bKey]) finByHouse[bKey] = { prc: prcVal, fct: fctVal };
 
- // В Таблице 4.1 оставляем ТОЛЬКО те дома, которые ещё НЕ построены на 100%
  if (isHouse100Built(stStr, "")) continue;
 
  bldCnt++;
@@ -504,7 +557,6 @@ function onGatewaySuccess(resp) {
  }
  }
 
- // Таблица 4.2: Построенные дома не переданные покупателю (только построенные 100%, без переданных покупателю)
  var hHtml = "";
  var hCnt = 0, hExpSum = 0, hPrcSum = 0, hProfSum = 0;
  if (houseRows.length > 1) {
@@ -532,7 +584,6 @@ function onGatewaySuccess(resp) {
  var hPctStr = hiPct >= 0 ? String(hr[hiPct] || "").trim() : "";
  var hNoteStr = hiNote >= 0 ? String(hr[hiNote] || "").trim() : "";
 
- // Только построенные 100% И не переданные покупателю
  if (!isHouse100Built(hStStr, hPctStr)) continue;
  if (isHouseTransferred(hStStr, hNoteStr)) continue;
 
@@ -577,17 +628,111 @@ function onGatewaySuccess(resp) {
 
  html += '<details class="sec-acc" id="sec-houses"><summary><span><span class="caret">▸</span> 4. Строящиеся дома и построенные дома</span><span class="sec-meta">' + bldCnt + ' строящихся · ' + hCnt + ' построено (100%)</span></summary><div class="sec-body">' + sec4Body + '</div></details>';
 
- // 5. Доплата Блудову
+ // 5. Доплата Блудову по ДС не произведена
+ // Участки в посёлках Боброво, Белкино, Лисички, Викинг (Куйвозовское с.п.), по которым с Блудовым не подписано ДС
  var bHtml = "";
- var bCnt = 0, bRem = 0;
+ var bCnt = 0, bPaidSum = 0, bRemSum = 0;
+ var bludSeen = {};
+
+ if (bludovRows.length > 1) {
+ var blHdr = bludovRows[0].map(function(h) { return String(h || "").trim(); });
+ var biCat = colIdx(blHdr, ["категория дс", "статус дс", "категория"]);
+ var biUchB = colIdx(blHdr, ["номер участка", "участок"]);
+ if (biUchB < 0) biUchB = 2;
+ var biSrcB = colIdx(blHdr, ["исходные"]);
+ var biKadB = colIdx(blHdr, ["кадастровый"]);
+ var biPaidB = colIdx(blHdr, ["заплатили блудову", "оплачено", "заплатили"]);
+ var biLeftB = colIdx(blHdr, ["осталось доплатить", "остаток"]);
+ var biNoteB = colIdx(blHdr, ["примечание", "статус дс / примечание"]);
+
  for (var b = 1; b < bludovRows.length; b++) {
  var br = bludovRows[b];
- if (!br || !br[0] || String(br[0]).toUpperCase().indexOf("ИТОГО") !== -1) continue;
- var rem = parseNum(br[6] || br[5]);
- bCnt++; bRem += rem;
- bHtml += '<tr><td class="n mono">' + esc(br[0]) + '</td><td class="mono">' + esc(br[1] || "") + '</td><td>' + esc(br[2] || "") + '</td><td class="r">' + esc(br[3] || "") + '</td><td class="r">' + esc(br[4] || "") + '</td><td class="r">' + esc(br[5] || "") + '</td><td class="r" style="color:var(--warn);font-weight:700">' + esc(br[6] || "") + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(br[7] || "") + '</td></tr>';
+ if (!br || !br.length) continue;
+ var col0B = String(br[0] || "").trim().toUpperCase();
+ var rawUchB = biUchB >= 0 ? String(br[biUchB] || "").trim() : "";
+ if (!rawUchB || col0B.indexOf("ИТОГО") !== -1 || rawUchB.toUpperCase().indexOf("ИТОГО") !== -1) continue;
+
+ var catStr = biCat >= 0 ? String(br[biCat] || "").trim() : "";
+ var noteStrB = biNoteB >= 0 ? String(br[biNoteB] || "").trim() : "";
+ var stComb = (catStr + " " + noteStrB).toLowerCase();
+
+ // Только участки, по которым с Блудовым НЕ подписано ДС
+ if (stComb.indexOf("не подписан") === -1) continue;
+
+ var mainUch4 = extract4Digits(rawUchB);
+ var pInfo = plotLookup[rawUchB] || plotLookup[mainUch4] || null;
+ var kadB = (biKadB >= 0 ? String(br[biKadB] || "").trim() : "") || (pInfo ? pInfo.kad : "");
+ var posB = pInfo ? pInfo.pos : "";
+ var villageB = mapVillageName(posB);
+
+ // Фильтр по посёлкам Боброво, Белкино, Лисички, Викинг (Куйвозовское с.п. / 47:07:0157001)
+ var isTargetVillage = (
+ villageB.indexOf("Боброво") !== -1 ||
+ villageB.indexOf("Белкино") !== -1 ||
+ villageB.indexOf("Лисички") !== -1 ||
+ villageB.indexOf("Викинг") !== -1 ||
+ kadB.indexOf("47:07:0157001") === 0
+ );
+ if (!isTargetVillage) continue;
+
+ var srcB = (biSrcB >= 0 ? String(br[biSrcB] || "").trim() : "") || (pInfo ? pInfo.src : "");
+ var formB = pInfo ? pInfo.form : "";
+ var fullNoteB = noteStrB + " " + (pInfo ? pInfo.note : "");
+ var numLabel = formatPlotWithParents(rawUchB, srcB, formB, fullNoteB);
+
+ var paidValB = biPaidB >= 0 ? parseNum(br[biPaidB]) : (pInfo ? pInfo.paidBlud : 0);
+ var leftValB = biLeftB >= 0 ? parseNum(br[biLeftB]) : (pInfo ? pInfo.blud : 0);
+
+ bludSeen[mainUch4] = true;
+ bCnt++;
+ bPaidSum += paidValB;
+ bRemSum += leftValB;
+
+ bHtml += '<tr>' +
+ '<td class="n mono">' + esc(numLabel) + '</td>' +
+ '<td class="r">' + fmtMoney0(paidValB) + '</td>' +
+ '<td class="r" style="color:var(--warn);font-weight:700">' + fmtMoney0(leftValB) + '</td>' +
+ '</tr>';
  }
- html += '<details class="sec-acc" id="sec-bludov"><summary><span><span class="caret">▸</span> 5. Доплата Блудову по ДС</span><span class="sec-meta">' + bCnt + ' участков</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Статус ДС</th><th class="r">Пл., м²</th><th class="r">Цена ДС</th><th class="r">Оплачено</th><th class="r">Остаток</th><th>Примечание</th></tr></thead><tbody>' + (bHtml || '<tr><td colspan="8" class="empty-msg">Нет записей</td></tr>') + '</tbody></table></div></details>';
+ }
+
+ // Дополнительно проверяем основной лист «Реестр участков (все 951)» на случай участков без подписанного ДС, не попавших на вкладку Блудова
+ items.forEach(function(it) {
+ var stl = it.st.toLowerCase();
+ var ownLow = it.own.toLowerCase();
+ if (stl.indexOf("реорганизован") !== -1 || stl.indexOf("архив") !== -1 || ownLow.indexOf("ранее был") !== -1) return;
+ var d4 = extract4Digits(it.uch);
+ if (bludSeen[d4]) return;
+ var dsLow = (it.dsSt || "").toLowerCase();
+ if (dsLow.indexOf("не подписан") === -1) return;
+ var vName = mapVillageName(it.pos);
+ var isTargetV = (
+ vName.indexOf("Боброво") !== -1 ||
+ vName.indexOf("Белкино") !== -1 ||
+ vName.indexOf("Лисички") !== -1 ||
+ vName.indexOf("Викинг") !== -1 ||
+ it.kad.indexOf("47:07:0157001") === 0
+ );
+ if (!isTargetV) return;
+
+ bludSeen[d4] = true;
+ var nLabel = formatPlotWithParents(it.uch, it.src, it.form, it.note);
+ bCnt++;
+ bPaidSum += it.paidBlud;
+ bRemSum += it.blud;
+
+ bHtml += '<tr>' +
+ '<td class="n mono">' + esc(nLabel) + '</td>' +
+ '<td class="r">' + fmtMoney0(it.paidBlud) + '</td>' +
+ '<td class="r" style="color:var(--warn);font-weight:700">' + fmtMoney0(it.blud) + '</td>' +
+ '</tr>';
+ });
+
+ if (bCnt > 0) {
+ bHtml += '<tr class="sum"><td>Итого без подписанного ДС (' + bCnt + ' уч.)</td><td class="r">' + fmtMoney0(bPaidSum) + '</td><td class="r">' + fmtMoney0(bRemSum) + '</td></tr>';
+ }
+
+ html += '<details class="sec-acc" id="sec-bludov"><summary><span><span class="caret">▸</span> 5. Доплата Блудову по ДС не произведена</span><span class="sec-meta">' + bCnt + ' участков · остаток ' + fmtMoney0(bRemSum) + '</span></summary><div class="sec-body"><table><thead><tr><th>Номер участка</th><th class="r" style="width:130px">Оплачено Блудову</th><th class="r" style="width:130px">Осталось оплатить</th></tr></thead><tbody>' + (bHtml || '<tr><td colspan="3" class="empty-msg">Нет участков с неподписанным ДС</td></tr>') + '</tbody></table></div></details>';
 
  // 6. Дороги (ЗОП)
  var rArea = roads.reduce(function(s, x) { return s + x.area; }, 0);
@@ -613,7 +758,7 @@ function onGatewaySuccess(resp) {
  }
  html += '<details class="sec-acc" id="sec-reorg"><summary><span><span class="caret">▸</span> 8. Реорганизованные и архивные исходные участки</span><span class="sec-meta">' + reorg.length + ' участков · ' + fmtInt(reArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th style="width:62px">Уч. №</th><th style="width:128px">Кадастровый номер</th><th style="width:120px">Посёлок</th><th class="r" style="width:62px">Пл., м²</th><th style="width:165px">Статус реорганизации</th><th>Примечание</th></tr></thead><tbody>' + (reHtml || '<tr><td colspan="6" class="empty-msg">Нет записей</td></tr>') + '</tbody></table></div></details>';
 
- // 9. Все не проданные участки по собственникам (независимо от того, дорога это или нет)
+ // 9. Все не проданные участки по собственникам
  var byOwn = {
  "Молчанова Резеда": { list: [], area: 0, blud: 0 },
  "Новикова Анастасия": { list: [], area: 0, blud: 0 }
