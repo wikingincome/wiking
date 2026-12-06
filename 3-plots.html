@@ -437,24 +437,31 @@ function onGatewaySuccess(resp) {
  unpaidHtml += '<tr class="sum"><td colspan="3">Итого с ожидаемой оплатой (' + unpaid.length + ' уч.)</td><td class="r">' + fmtMoney0(uCost) + '</td><td class="r">' + fmtMoney0(uPaid) + '</td><td class="r">' + fmtMoney0(uDebt) + '</td><td></td><td class="r">' + fmtMoney0(uBlud) + '</td></tr>';
  html += '<details class="sec-acc" id="sec-unpaid"><summary><span><span class="caret">▸</span> 2. Участки проданы, оплата ожидается</span><span class="sec-meta">' + unpaid.length + ' участков · долг ' + fmtMoney0(uDebt) + '</span></summary><div class="sec-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:128px">Кадастровый № / Пл.</th><th>Договор / Покупатель</th><th class="r" style="width:84px">Стоимость</th><th class="r" style="width:82px">Оплачено</th><th class="r" style="width:84px">Долг</th><th style="width:86px">Срок</th><th class="r" style="width:82px">Блудову, ₽</th></tr></thead><tbody>' + unpaidHtml + '</tbody></table></div></details>';
 
- // 3. Не проданные: 3.1 по названиям посёлков и 3.2 по собственникам
+ // 3. Не проданные:
+ // 3.1 Участки по посёлкам (строго непроданные в реализации — без изменений)
+ // 3.2 Участки по собственникам (все непроданные участки за собственниками, включая дороги / ЗОП)
  var byPos = {};
- var byOwn = {
- "Молчанова Резеда": { list: [], area: 0, blud: 0 },
- "Новикова Анастасия": { list: [], area: 0, blud: 0 }
- };
  unsold.forEach(function(it) {
  var villageName = mapVillageName(it.pos);
  if (!byPos[villageName]) byPos[villageName] = { list: [], area: 0, blud: 0 };
  byPos[villageName].list.push(it);
  byPos[villageName].area += it.area;
  byPos[villageName].blud += it.blud;
+ });
 
+ var byOwn = {
+ "Молчанова Резеда": { list: [], area: 0, blud: 0 },
+ "Новикова Анастасия": { list: [], area: 0, blud: 0 }
+ };
+ var ownerPlots = unsold.concat(roads);
+ var ownerTotalArea = 0;
+ ownerPlots.forEach(function(it) {
  var ownKey = normalizeOwnerName(it.own);
  if (!byOwn[ownKey]) byOwn[ownKey] = { list: [], area: 0, blud: 0 };
  byOwn[ownKey].list.push(it);
  byOwn[ownKey].area += it.area;
  byOwn[ownKey].blud += it.blud;
+ ownerTotalArea += it.area;
  });
 
  var unsoldByPosHtml = Object.keys(byPos).sort(function(a, b) { return byPos[b].list.length - byPos[a].list.length; }).map(function(village) {
@@ -471,14 +478,17 @@ function onGatewaySuccess(resp) {
  }).map(function(own) {
  var g = byOwn[own];
  var trs = g.list.length ? g.list.map(function(it) {
- return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.dtBuy) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg) + '</td><td class="r">' + fmtMoney0(it.blud) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
- }).join("") : '<tr><td colspan="8" class="empty-msg">Нет непроданных участков в реализации по этому собственнику</td></tr>';
- return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(own) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th style="width:118px">Посёлок</th><th class="r" style="width:58px">Пл., м²</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
+ var stLow = it.st.toLowerCase();
+ var isRoad = (stLow.indexOf("дорога") !== -1 || stLow.indexOf("зоп") !== -1);
+ var statusTag = isRoad ? ' <span class="badge info">Дорога / ЗОП</span>' : '';
+ return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + statusTag + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.dtBuy) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg) + '</td><td class="r">' + fmtMoney0(it.blud) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
+ }).join("") : '<tr><td colspan="8" class="empty-msg">Нет непроданных участков, числящихся за этим собственником</td></tr>';
+ return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(own) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га' + (g.blud > 0 ? ' · Блудову: ' + fmtMoney0(g.blud) : '') + ')</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:54px">Уч. №</th><th style="width:126px">Кадастровый номер</th><th style="width:118px">Посёлок / тип</th><th class="r" style="width:58px">Пл., м²</th><th style="width:72px">Покупка</th><th>Регистрация права</th><th class="r" style="width:86px">Блудову, ₽</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
  }).join("");
 
  var sec3Body = '<div class="sub-h3"><span>3.1. Участки по посёлкам</span><small>' + Object.keys(byPos).length + ' посёлков · ' + unsold.length + ' уч. (' + fmtInt(unsoldArea) + ' м²)</small></div>' +
  (unsoldByPosHtml || '<table><tbody><tr><td class="empty-msg">Нет непроданных участков</td></tr></tbody></table>') +
- '<div class="sub-h3" style="margin-top:12px"><span>3.2. Участки по собственникам</span><small>' + Object.keys(byOwn).length + ' собственников · ' + unsold.length + ' уч. (' + fmtInt(unsoldArea) + ' м²)</small></div>' +
+ '<div class="sub-h3" style="margin-top:12px"><span>3.2. Участки по собственникам (вкл. дороги / ЗОП)</span><small>' + Object.keys(byOwn).length + ' собственников · ' + ownerPlots.length + ' уч. (' + fmtInt(ownerTotalArea) + ' м²)</small></div>' +
  (unsoldByOwnHtml || '<table><tbody><tr><td class="empty-msg">Нет непроданных участков</td></tr></tbody></table>');
 
  html += '<details class="sec-acc" id="sec-unsold"><summary><span><span class="caret">▸</span> 3. Непроданные участки в реализации</span><span class="sec-meta">' + unsold.length + ' участков (' + fmtInt(unsoldArea) + ' м²) · по посёлкам и собственникам</span></summary><div class="sec-body">' + sec3Body + '</div></details>';
