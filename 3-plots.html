@@ -180,7 +180,7 @@ details.grp-acc[open] > summary{border-bottom:1px solid var(--line);background:v
  </div>
 
  <footer>
- <span>Источник: Реестр участков и домов (защищённый шлюз)</span>
+ <span>Источник: <a href="https://docs.google.com/spreadsheets/d/1NsL1eJRC4qwBZZVEYUpimlknKSdtuoIEBOZZ_imslrM/edit" target="_blank">Google Таблица «Реестр участков и домов»</a> (защищённый шлюз)</span>
  <span id="footDate">Синхронизация: не выполнялась</span>
  </footer>
  </div>
@@ -258,6 +258,26 @@ function normalizeOwnerName(raw) {
  return s;
 }
 
+function basePlotKey(rawObj) {
+ var s = String(rawObj || "").trim();
+ var m = s.match(/^([0-9A-Za-zА-Яа-я]+)/);
+ return m ? m[1] : s;
+}
+
+function isHouse100Built(stStr, pctStr) {
+ var s = String(stStr || "").toLowerCase();
+ var p = String(pctStr || "").toLowerCase();
+ if (s.indexOf("100%") !== -1 || p.indexOf("100%") !== -1) return true;
+ if (parseNum(p) >= 100 && p.indexOf("%") !== -1) return true;
+ return false;
+}
+
+function isHouseTransferred(stStr, noteStr) {
+ var s = (String(stStr || "") + " " + String(noteStr || "")).toLowerCase();
+ if (s.indexOf("передан покупател") !== -1 || s.indexOf("сдан по апп") !== -1 || s.indexOf("снят как передан") !== -1) return true;
+ return false;
+}
+
 function onGatewaySuccess(resp) {
  var tabs = resp.tabs || {};
  var mainRows = tabs["Реестр участков (все 951)"] || tabs[Object.keys(tabs)[0]] || [];
@@ -291,6 +311,7 @@ function onGatewaySuccess(resp) {
  var iNote = colIdx(hdr, ["примечание"]);
 
  var items = [];
+ var plotLookup = {};
  for (var i = 1; i < mainRows.length; i++) {
  var r = mainRows[i];
  if (!r || !r.length) continue;
@@ -301,7 +322,7 @@ function onGatewaySuccess(resp) {
  var uchUp = uch.toUpperCase();
  var stUp = st.toUpperCase();
  if (uchUp === "ИТОГО" || uchUp.indexOf("ИТОГО") === 0 || stUp === "ИТОГО" || stUp.indexOf("ИТОГО") === 0) continue;
- items.push({
+ var itemObj = {
  uch: uch,
  kad: kad,
  pos: (iPos >= 0 ? String(r[iPos] || "").trim() : "") || "Посёлок не определён",
@@ -320,7 +341,13 @@ function onGatewaySuccess(resp) {
  due: iDue >= 0 ? String(r[iDue] || "").trim() : "",
  blud: iBlud >= 0 ? parseNum(r[iBlud]) : 0,
  note: iNote >= 0 ? String(r[iNote] || "").trim() : ""
- });
+ };
+ items.push(itemObj);
+ if (uch) {
+ plotLookup[uch] = itemObj;
+ var bk = basePlotKey(uch);
+ if (bk && !plotLookup[bk]) plotLookup[bk] = itemObj;
+ }
  }
 
  var stMap = {};
@@ -417,11 +444,15 @@ function onGatewaySuccess(resp) {
 
  html += '<details class="sec-acc" id="sec-unsold"><summary><span><span class="caret">▸</span> 3. Непроданные участки в реализации</span><span class="sec-meta">' + unsold.length + ' участков (' + fmtInt(unsoldArea) + ' м²)</span></summary><div class="sec-body">' + (unsoldByPosHtml || '<table><tbody><tr><td class="empty-msg">Нет непроданных участков</td></tr></tbody></table>') + '</div></details>';
 
- // 4. Строящиеся дома и реестр домов (4.1 без столбцов Клиент и Основание)
+ // 4. Раздел 4:
+ // Справочник финансов по домам (из листа «Строящиеся дома» и «Реестр участков (все 951)»)
+ var finByHouse = {};
  var bldHtml = "";
  var bldCnt = 0, bldPriceSum = 0, bldFactSum = 0;
  if (buildingRows.length > 1) {
  var bhdr = buildingRows[0].map(function(h) { return String(h || "").trim(); });
+ var biNum = colIdx(bhdr, ["№ п/п", "№"]);
+ if (biNum < 0) biNum = 0;
  var biObj = colIdx(bhdr, ["номер объекта", "дом", "участок"]);
  if (biObj < 0) biObj = 1;
  var biKad = colIdx(bhdr, ["кадастровый"]);
@@ -434,14 +465,24 @@ function onGatewaySuccess(resp) {
  for (var bi = 1; bi < buildingRows.length; bi++) {
  var brw = buildingRows[bi];
  if (!brw || !brw.length) continue;
+ var colAStr = String(brw[biNum] || "").trim().toUpperCase();
  var objNum = String(brw[biObj] || "").trim();
- if (!objNum || objNum.toUpperCase().indexOf("ИТОГО") !== -1) continue;
+ var objUp = objNum.toUpperCase();
+ if (!objNum) continue;
+ if (colAStr.indexOf("ИТОГО") !== -1 || colAStr.indexOf("ВСЕГО") !== -1 || objUp.indexOf("ИТОГО") !== -1 || objUp.indexOf("ВСЕГО") !== -1) continue;
  var kadStr = biKad >= 0 ? String(brw[biKad] || "").trim() : "";
  var kindStr = biKind >= 0 ? String(brw[biKind] || "").trim() : "";
  var stStr = biSt >= 0 ? String(brw[biSt] || "").trim() : "";
  var dueStr = biDue >= 0 ? String(brw[biDue] || "").trim() : "";
  var prcVal = biPrc >= 0 ? parseNum(brw[biPrc]) : 0;
  var fctVal = biFct >= 0 ? parseNum(brw[biFct]) : 0;
+
+ var bKey = basePlotKey(objNum);
+ finByHouse[objNum] = { prc: prcVal, fct: fctVal };
+ if (bKey && !finByHouse[bKey]) finByHouse[bKey] = { prc: prcVal, fct: fctVal };
+
+ // В Таблице 4.1 оставляем ТОЛЬКО те дома, которые ещё НЕ построены на 100%
+ if (isHouse100Built(stStr, "")) continue;
 
  bldCnt++;
  bldPriceSum += prcVal;
@@ -459,29 +500,82 @@ function onGatewaySuccess(resp) {
  '</tr>';
  }
  if (bldCnt > 0) {
- bldHtml += '<tr class="sum"><td colspan="3">Итого по листу «Строящиеся дома» (' + bldCnt + ' об.)</td><td class="r">' + fmtMoney0(bldPriceSum) + '</td><td class="r">' + fmtMoney0(bldFactSum) + '</td></tr>';
+ bldHtml += '<tr class="sum"><td colspan="3">Итого в строительстве (' + bldCnt + ' об.)</td><td class="r">' + fmtMoney0(bldPriceSum) + '</td><td class="r">' + fmtMoney0(bldFactSum) + '</td></tr>';
  }
  }
 
+ // Таблица 4.2: Построенные дома не переданные покупателю (только построенные 100%, без переданных покупателю)
  var hHtml = "";
- var hCnt = 0;
+ var hCnt = 0, hExpSum = 0, hPrcSum = 0, hProfSum = 0;
+ if (houseRows.length > 1) {
+ var hhdr = houseRows[0].map(function(h) { return String(h || "").trim(); });
+ var hiNum = colIdx(hhdr, ["дом / участок", "дом", "номер"]);
+ if (hiNum < 0) hiNum = 1;
+ var hiPos = colIdx(hhdr, ["посёлок", "массив", "адрес"]);
+ if (hiPos < 0) hiPos = 2;
+ var hiSt = colIdx(hhdr, ["статус дома", "статус"]);
+ if (hiSt < 0) hiSt = 3;
+ var hiPct = colIdx(hhdr, ["готовность"]);
+ if (hiPct < 0) hiPct = 4;
+ var hiNote = colIdx(hhdr, ["примечание"]);
+ var hiExp = colIdx(hhdr, ["расход", "факт", "затрат"]);
+ var hiPrc = colIdx(hhdr, ["цена продажи", "цена", "стоимость"]);
+
  for (var h = 1; h < houseRows.length; h++) {
  var hr = houseRows[h];
- if (!hr || !hr[0] || String(hr[0]).toUpperCase().indexOf("ИТОГО") !== -1) continue;
+ if (!hr || !hr.length) continue;
+ var col0 = String(hr[0] || "").trim().toUpperCase();
+ var hObj = String(hr[hiNum] || "").trim();
+ if (!hObj || col0.indexOf("ИТОГО") !== -1 || hObj.toUpperCase().indexOf("ИТОГО") !== -1) continue;
+
+ var hStStr = hiSt >= 0 ? String(hr[hiSt] || "").trim() : "";
+ var hPctStr = hiPct >= 0 ? String(hr[hiPct] || "").trim() : "";
+ var hNoteStr = hiNote >= 0 ? String(hr[hiNote] || "").trim() : "";
+
+ // Только построенные 100% И не переданные покупателю
+ if (!isHouse100Built(hStStr, hPctStr)) continue;
+ if (isHouseTransferred(hStStr, hNoteStr)) continue;
+
+ var rawPosStr = hiPos >= 0 ? String(hr[hiPos] || "").trim() : "";
+ var villageStr = mapVillageName(rawPosStr);
+ var bKeyH = basePlotKey(hObj);
+ var plotInfo = plotLookup[hObj] || plotLookup[bKeyH] || null;
+ var finInfo = finByHouse[hObj] || finByHouse[bKeyH] || null;
+
+ var expVal = (hiExp >= 0 ? parseNum(hr[hiExp]) : 0) || (finInfo ? finInfo.fct : 0);
+ var prcValH = (hiPrc >= 0 ? parseNum(hr[hiPrc]) : 0) || (finInfo ? finInfo.prc : 0) || (plotInfo ? plotInfo.cost : 0);
+ var profVal = (prcValH > 0 || expVal > 0) ? (prcValH - expVal) : 0;
+
  hCnt++;
- hHtml += '<tr><td class="n mono">' + esc(hr[0]) + '</td><td>' + esc(hr[1] || "") + '</td><td><b>' + esc(hr[2] || "") + '</b> ' + esc(hr[3] || "") + '</td><td style="font-size:7.2pt">' + esc(hr[4] || "") + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(hr[5] || "") + '</td></tr>';
+ hExpSum += expVal;
+ hPrcSum += prcValH;
+ hProfSum += profVal;
+
+ var profCls = profVal > 0 ? ' style="color:var(--ok);font-weight:700"' : (profVal < 0 ? ' style="color:var(--warn);font-weight:700"' : '');
+ hHtml += '<tr>' +
+ '<td class="n mono">' + esc(hObj) + '</td>' +
+ '<td>' + esc(villageStr) + '</td>' +
+ '<td class="r">' + (expVal > 0 ? fmtMoney0(expVal) : "—") + '</td>' +
+ '<td class="r">' + (prcValH > 0 ? fmtMoney0(prcValH) : "—") + '</td>' +
+ '<td class="r"' + profCls + '>' + ((prcValH > 0 || expVal > 0) ? fmtMoney0(profVal) : "—") + '</td>' +
+ '</tr>';
+ }
+ if (hCnt > 0) {
+ var totProfCls = hProfSum > 0 ? ' style="color:var(--ok)"' : (hProfSum < 0 ? ' style="color:var(--warn)"' : '');
+ hHtml += '<tr class="sum"><td colspan="2">Итого построенных не переданных (' + hCnt + ' об.)</td><td class="r">' + fmtMoney0(hExpSum) + '</td><td class="r">' + fmtMoney0(hPrcSum) + '</td><td class="r"' + totProfCls + '>' + fmtMoney0(hProfSum) + '</td></tr>';
+ }
  }
 
  var sec4Body = '<div class="sub-h3"><span>4.1. Строящиеся, планируемые и реконструируемые дома (лист «Строящиеся дома»)</span><small>' + bldCnt + ' объектов · цена ' + fmtMoney0(bldPriceSum) + ' · факт ' + fmtMoney0(bldFactSum) + '</small></div>' +
  '<table><thead><tr><th style="width:140px">Объект / Кад. №</th><th>Вид / Статус</th><th style="width:92px">Срок</th><th class="r" style="width:96px">Цена прод.</th><th class="r" style="width:92px">Факт расх.</th></tr></thead><tbody>' +
- (bldHtml || '<tr><td colspan="5" class="empty-msg">Лист «Строящиеся дома» пуст</td></tr>') +
+ (bldHtml || '<tr><td colspan="5" class="empty-msg">Нет строящихся домов</td></tr>') +
  '</tbody></table>' +
- '<div class="sub-h3" style="margin-top:12px"><span>4.2. Сводный реестр домов (лист «Реестр домов»)</span><small>' + hCnt + ' объектов</small></div>' +
- '<table><thead><tr><th>Дом / Уч.</th><th>Посёлок / Кад. №</th><th>Статус / Готовность</th><th>Сроки / Здание</th><th>Примечание</th></tr></thead><tbody>' +
- (hHtml || '<tr><td colspan="5" class="empty-msg">Нет записей</td></tr>') +
+ '<div class="sub-h3" style="margin-top:12px"><span>4.2. Построенные дома не переданные покупателю</span><small>' + hCnt + ' объектов (100% готовность)</small></div>' +
+ '<table><thead><tr><th style="width:110px">Номер дома</th><th>Поселок</th><th class="r" style="width:105px">Расходы</th><th class="r" style="width:105px">Цена продажи</th><th class="r" style="width:105px">Прибыль</th></tr></thead><tbody>' +
+ (hHtml || '<tr><td colspan="5" class="empty-msg">Нет построенных домов, ожидающих передачи</td></tr>') +
  '</tbody></table>';
 
- html += '<details class="sec-acc" id="sec-houses"><summary><span><span class="caret">▸</span> 4. Строящиеся дома и реестр домов</span><span class="sec-meta">' + bldCnt + ' строящихся · ' + hCnt + ' в реестре домов</span></summary><div class="sec-body">' + sec4Body + '</div></details>';
+ html += '<details class="sec-acc" id="sec-houses"><summary><span><span class="caret">▸</span> 4. Строящиеся дома и построенные дома</span><span class="sec-meta">' + bldCnt + ' строящихся · ' + hCnt + ' построено (100%)</span></summary><div class="sec-body">' + sec4Body + '</div></details>';
 
  // 5. Доплата Блудову
  var bHtml = "";
