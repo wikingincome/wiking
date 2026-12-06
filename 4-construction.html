@@ -151,7 +151,7 @@ footer{
  <div class="wrap">
  <h1>Доходы, бюджет и расходы по домам</h1>
  <div class="sobrano">
- <span>Строящиеся и построенные дома: 1 — Строим сейчас · 2 — Построили, не продали · 3 — Построили и продали</span>
+ <span>Строящиеся и построенные дома: 1 — Строим / планируем · 2 — Построили, не продали · 3 — Построили и продали</span>
  <span id="metaDate">Ожидает авторизации</span>
  </div>
 
@@ -164,7 +164,7 @@ footer{
 
  <div class="filters">
  <button type="button" class="fchip active" id="chipAll" onclick="setFilter(0,this)">Все дома</button>
- <button type="button" class="fchip" id="chipB1" onclick="setFilter(1,this)">1 — Строим сейчас</button>
+ <button type="button" class="fchip" id="chipB1" onclick="setFilter(1,this)">1 — Строим / планируем</button>
  <button type="button" class="fchip" id="chipB2" onclick="setFilter(2,this)">2 — Построили, не продали</button>
  <button type="button" class="fchip" id="chipB3" onclick="setFilter(3,this)">3 — Построили и продали</button>
  <input type="text" class="fsearch" id="qSearch" placeholder="Поиск: номер дома, статус..." oninput="renderBlocks()">
@@ -175,7 +175,7 @@ footer{
  </div>
 
  <footer>
- <span>Источник: Реестр расходов по строительству · Сводка по домам (защищённый шлюз)</span>
+ <span>Источник: Реестр расходов («Сводка по домам») + Реестр участков и домов («Строящиеся дома»)</span>
  <span id="footDate">Синхронизация: не выполнялась</span>
  </footer>
  </div>
@@ -190,12 +190,11 @@ var state = { houses: [] };
 var curBlock = 0;
 
 var BLOCKS_META = [
- { id: 1, title: "Блок 1 — Строим сейчас", cls: "mark", sub: "Дома на этапе строительства (от фундамента до сдачи по АПП)" },
+ { id: 1, title: "Блок 1 — Строим и планируем", cls: "mark", sub: "Дома в строительстве, реконструкции и плановой застройке" },
  { id: 2, title: "Блок 2 — Построили, еще не продали", cls: "info", sub: "Готовые дома в продаже и на оформлении сделки" },
  { id: 3, title: "Блок 3 — Построили и продали", cls: "ok", sub: "Достроенные и переданные/проданные дома (в т.ч. ожидающие раскрытия эскроу и закрытые)" }
 ];
 
-// Классификация домов по статусу строительства и продажи (код участка -> блок + статус/описание из реестров)
 var HOUSE_STAGE_REF = {
  "7012": { blk: 1, st: "Строим · 95% (итог. акт от 21.11.26)", paid: 431499, debt: 12346434, note: "ДП с эскроу № 78314-7012 от 10.04.2026, АПП на подписании" },
  "7026": { blk: 1, st: "Строим · 95% (итог. акт от 23.11.26)", paid: 62323, debt: 13682690, note: "ДП с эскроу № 75260-7026 от 13.07.2026, АПП на подписании" },
@@ -212,6 +211,8 @@ var HOUSE_STAGE_REF = {
  "7895": { blk: 1, st: "Строим · 8%", paid: 340900, debt: 13137488, note: "ДП с эскроу № 80499-7895 от 18.10.2026 + ДПЭ 300 000 ₽, прогноз АПП — март 2027" },
  "5461": { blk: 1, st: "Строим · 7% (пауза / доп. объем)", paid: 1840397, debt: 20080937, note: "Агентский договор № 3295-5461 от 06.10.2026 (ДС № 1 на пристройку 28,7 млн ₽)" },
  "7777": { blk: 1, st: "Возобновлена стройка (этап 1)", paid: 0, debt: 0, note: "Приказ № 1/7777 от 27.10.2026: сваи, септик, планировка; предыдущий ДП расторгнут" },
+ "7406": { blk: 1, st: "Реконструкция (этап 1)", paid: 0, debt: 7550082, note: "Приказ № 1/5335-7406 от 27.10.2026, клиент Матлахова Е.А., срок 27.05.2027" },
+ "5457": { blk: 1, st: "Планируем", paid: 0, debt: 0, note: "Плановая сделка на 01.01.2027" },
  "6723": { blk: 2, st: "Построили · 100% (ждёт фин. акта)", paid: 0, debt: 0, note: "Куйвозовское с.п. (1 355 м²); подписан АКТ № 4 от 09.09.2026, сделки в базе нет" },
  "7683": { blk: 2, st: "Построили · 100% (в продаже)", paid: 0, debt: 0, note: "Дом 80,1 м² (кад. № 47:07:0157001:7913) зарегистрирован 18.03.2026; сделки нет" },
  "1947": { blk: 2, st: "Построили · 98% (в продаже)", paid: 0, debt: 0, note: "Пос. Заводской (уч. 688 м²), сделка не оформлена" },
@@ -231,7 +232,6 @@ var HOUSE_STAGE_REF = {
  "7815": { blk: 3, st: "Построили и продали · 100% (закрыт)", paid: 3976000, debt: 0, note: "Договор № 77813-7198-7199 (дом кад. № 47:07:0157001:7815), АПП подписан 22.05.2026" }
 };
 
-// Служебные не-домовые строки сводки расходов, которые не относятся к жилым домам
 var NON_HOUSE_ROWS = {
  "в дороги": true,
  "мамонтовка": true,
@@ -261,7 +261,7 @@ function wipeScreen(msg) {
  document.getElementById("kpiDebt").textContent = "—";
  document.getElementById("kpiFact").textContent = "—";
  document.getElementById("chipAll").textContent = "Все дома";
- document.getElementById("chipB1").textContent = "1 — Строим сейчас";
+ document.getElementById("chipB1").textContent = "1 — Строим / планируем";
  document.getElementById("chipB2").textContent = "2 — Построили, не продали";
  document.getElementById("chipB3").textContent = "3 — Построили и продали";
  document.getElementById("blocksContainer").innerHTML = '<table><tbody><tr><td class="empty-msg">Данные очищены. Введите пароль доступа для загрузки.</td></tr></tbody></table>';
@@ -288,7 +288,7 @@ function renderBlocks() {
  document.getElementById("kpiDebt").textContent = fmtMoney0(totDbt);
  document.getElementById("kpiFact").textContent = fmtMoney0(totFct);
  document.getElementById("chipAll").textContent = "Все дома (" + all.length + ")";
- document.getElementById("chipB1").textContent = "1 — Строим сейчас (" + c1 + ")";
+ document.getElementById("chipB1").textContent = "1 — Строим / планируем (" + c1 + ")";
  document.getElementById("chipB2").textContent = "2 — Построили, не продали (" + c2 + ")";
  document.getElementById("chipB3").textContent = "3 — Построили и продали (" + c3 + ")";
 
@@ -310,7 +310,7 @@ function renderBlocks() {
  var trs = bh.map(function(h) {
  bBud += h.bud; bFct += h.fct; bPrc += h.prc; bPd += h.paid; bDbt += h.debt; bInc += h.inc;
  var stL = h.st.toLowerCase();
- var bdg = bm.id === 1 ? "mark" : (bm.id === 2 ? (stL.indexOf("залог") !== -1 ? "mark" : "warn") : (stL.indexOf("просрочен") !== -1 ? "warn" : (h.debt > 0 ? "mark" : "ok")));
+ var bdg = bm.id === 1 ? (stL.indexOf("реконструкц") !== -1 ? "info" : (stL.indexOf("планир") !== -1 ? "dim" : "mark")) : (bm.id === 2 ? (stL.indexOf("залог") !== -1 ? "mark" : "warn") : (stL.indexOf("просрочен") !== -1 ? "warn" : (h.debt > 0 ? "mark" : "ok")));
  var dbtSt = h.debt > 0 ? ' style="color:var(--warn);font-weight:700"' : ' style="color:var(--dim)"';
  var incSt = h.inc < 0 ? ' style="color:var(--warn);font-weight:600"' : ' style="font-weight:600"';
  return '<tr>' +
@@ -347,6 +347,60 @@ function classifyHouse(code, stStr, noteStr) {
  return 1;
 }
 
+function parseLiveBuildingMap(resp) {
+ var map = {};
+ if (!resp || !resp.extra || !resp.extra.buildingHouses) return map;
+ var bTabs = resp.extra.buildingHouses;
+ var bRows = bTabs["Строящиеся дома"] || bTabs[Object.keys(bTabs)[0]] || [];
+ if (bRows.length < 2) return map;
+
+ var hdr = bRows[0].map(function(h) { return String(h || "").trim().toLowerCase(); });
+ var iObj = 1, iKad = 2, iKind = 3, iCli = 4, iSt = 5, iDue = 6, iPrc = 7, iFct = 8, iBas = 9;
+ hdr.forEach(function(h, idx) {
+ if (h.indexOf("номер объекта") !== -1) iObj = idx;
+ else if (h.indexOf("кадастровый") !== -1) iKad = idx;
+ else if (h.indexOf("вид стройки") !== -1) iKind = idx;
+ else if (h.indexOf("клиент") !== -1) iCli = idx;
+ else if (h.indexOf("статус") !== -1 || h.indexOf("готовность") !== -1) iSt = idx;
+ else if (h.indexOf("срок") !== -1) iDue = idx;
+ else if (h.indexOf("цена") !== -1) iPrc = idx;
+ else if (h.indexOf("факт") !== -1) iFct = idx;
+ else if (h.indexOf("основание") !== -1) iBas = idx;
+ });
+
+ for (var i = 1; i < bRows.length; i++) {
+ var r = bRows[i];
+ if (!r || !r.length) continue;
+ var nm = String(r[iObj] || "").trim();
+ if (!nm || nm.toUpperCase().indexOf("ИТОГО") !== -1) continue;
+ var code = nm.split("(")[0].trim();
+ var kind = String(r[iKind] || "").trim();
+ var cli = String(r[iCli] || "").trim();
+ var st = String(r[iSt] || "").trim();
+ var due = String(r[iDue] || "").trim();
+ var prc = parseNum(r[iPrc]);
+ var fct = parseNum(r[iFct]);
+ var bas = String(r[iBas] || "").trim();
+
+ var parts = [];
+ if (bas) parts.push(bas);
+ if (cli && cli !== "—") parts.push("Клиент: " + cli);
+ if (due && due !== "—") parts.push("Срок: " + due);
+
+ var entry = {
+ num: nm,
+ code: code,
+ st: st || kind || "Строим",
+ prc: prc,
+ fct: fct,
+ note: parts.join(" · ")
+ };
+ map[nm] = entry;
+ map[code] = entry;
+ }
+ return map;
+}
+
 function onGatewaySuccess(resp) {
  var tabs = resp.tabs || resp.sheets || {};
  var sumRows = tabs["Сводка по домам"] || tabs[Object.keys(tabs)[0]] || [];
@@ -354,6 +408,8 @@ function onGatewaySuccess(resp) {
  setStatus("err", "Ошибка: лист «Сводка по домам» не вернул строки");
  return;
  }
+
+ var liveBld = parseLiveBuildingMap(resp);
 
  var hdr = sumRows[0].map(function(h) { return String(h || "").trim().toLowerCase(); });
  var iNum = 0, iBud = 1, iFct = 5, iSt = -1, iPrc = 7, iPaid = -1, iDebt = -1, iInc = -1, iNote = -1;
@@ -371,6 +427,7 @@ function onGatewaySuccess(resp) {
  });
 
  var parsed = [];
+ var seenCodes = {};
  for (var i = 1; i < sumRows.length; i++) {
  var r = sumRows[i];
  if (!r || !r.length) continue;
@@ -381,21 +438,25 @@ function onGatewaySuccess(resp) {
 
  var code = nm.split("(")[0].trim();
  var ref = HOUSE_STAGE_REF[nm] || HOUSE_STAGE_REF[code] || null;
+ var live = liveBld[nm] || liveBld[code] || null;
 
  var bud = iBud >= 0 ? parseNum(r[iBud]) : 0;
- var fct = iFct >= 0 ? parseNum(r[iFct]) : 0;
+ var fct = iFct >= 0 ? parseNum(r[iFct]) : (live ? live.fct : 0);
  var prc = iPrc >= 0 ? parseNum(r[iPrc]) : 0;
+ if (prc === 0 && live && live.prc > 0) prc = live.prc;
 
  var rawSt = (iSt >= 0 && r[iSt] != null) ? String(r[iSt]).trim() : "";
  var rawNote = (iNote >= 0 && r[iNote] != null) ? String(r[iNote]).trim() : "";
- var st = rawSt || (ref ? ref.st : "Строим");
- var note = rawNote || (ref ? ref.note : "");
+ var st = rawSt || (live ? live.st : (ref ? ref.st : "Строим"));
+ var note = rawNote || (live && live.note ? live.note : (ref ? ref.note : ""));
 
  var paid = (iPaid >= 0 && r[iPaid] !== "" && r[iPaid] != null) ? parseNum(r[iPaid]) : (ref ? ref.paid : 0);
  var debt = (iDebt >= 0 && r[iDebt] !== "" && r[iDebt] != null) ? parseNum(r[iDebt]) : (ref ? ref.debt : (prc > paid ? prc - paid : 0));
  var inc = (iInc >= 0 && r[iInc] !== "" && r[iInc] != null) ? parseNum(r[iInc]) : (prc > 0 ? prc - (bud || fct) : -fct);
 
  var blk = classifyHouse(code, st, note);
+ seenCodes[nm] = true;
+ seenCodes[code] = true;
  parsed.push({
  blk: blk,
  num: nm,
@@ -410,12 +471,32 @@ function onGatewaySuccess(resp) {
  });
  }
 
- // Добавляем дома из справочника, если они отсутствуют в листе "Сводка по домам" (например, закрытые ранее без текущих расходов)
- var seenCodes = {};
- parsed.forEach(function(h) {
- seenCodes[h.num] = true;
- seenCodes[h.num.split("(")[0].trim()] = true;
+ // Добавляем объекты из живого листа «Строящиеся дома», если их ещё нет в «Сводке по домам»
+ Object.keys(liveBld).forEach(function(k) {
+ var lv = liveBld[k];
+ if (seenCodes[lv.num] || seenCodes[lv.code]) return;
+ var rf = HOUSE_STAGE_REF[lv.code] || null;
+ var paid = rf ? rf.paid : 0;
+ var debt = rf ? rf.debt : (lv.prc > paid ? lv.prc - paid : 0);
+ var inc = lv.prc > 0 ? lv.prc - lv.fct : -lv.fct;
+ var blk = classifyHouse(lv.code, lv.st, lv.note);
+ seenCodes[lv.num] = true;
+ seenCodes[lv.code] = true;
+ parsed.push({
+ blk: blk,
+ num: lv.num,
+ st: lv.st,
+ bud: 0,
+ fct: lv.fct,
+ prc: lv.prc,
+ paid: paid,
+ debt: debt,
+ inc: inc,
+ note: lv.note || (rf ? rf.note : "")
  });
+ });
+
+ // Добавляем закрытые/готовые дома из справочника, если они отсутствуют в обеих таблицах
  ["6723", "5328", "5460", "7067", "7068"].forEach(function(k) {
  if (!seenCodes[k] && HOUSE_STAGE_REF[k]) {
  var rf = HOUSE_STAGE_REF[k];
@@ -513,7 +594,7 @@ function loadFromGateway(forcePrompt) {
  var btn = document.getElementById("btnRefresh");
  btn.disabled = true;
  btn.classList.add("busy");
- setStatus("loading", "Загрузка данных из закрытой таблицы (до 35 сек)...");
+ setStatus("loading", "Загрузка данных из закрытых таблиц (до 35 сек)...");
 
  var finished = false;
  var cbName = "__jsonpCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
