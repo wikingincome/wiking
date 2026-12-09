@@ -685,13 +685,15 @@ function onGatewaySuccess(resp) {
 
  var srcB = (biSrcB >= 0 ? String(br[biSrcB] || "").trim() : "") || (pInfo ? pInfo.src : "");
  var formB = pInfo ? pInfo.form : "";
- var fullNoteB = noteStrB + " " + (pInfo ? pInfo.note : "");
+ var fullNoteB = noteStrB + " " + (pInfo ? pInfo.dsSt : "") + " " + (pInfo ? pInfo.note : "");
  var numLabel = formatPlotWithParents(rawUchB, srcB, formB, fullNoteB);
 
  var areaValB = (biAreaB >= 0 ? parseNum(br[biAreaB]) : 0) || (pInfo ? pInfo.area : 0);
  var paidValB = biPaidB >= 0 ? parseNum(br[biPaidB]) : (pInfo ? pInfo.paidBlud : 0);
  var leftValB = biLeftB >= 0 ? parseNum(br[biLeftB]) : (pInfo ? pInfo.blud : 0);
  var fullDsValB = (biFullDsB >= 0 ? parseNum(br[biFullDsB]) : 0) || (paidValB + leftValB);
+ var intentMatchB = fullNoteB.match(/\[НАМЕРЕНИЕ[^\]]*\]/i);
+ var intentHintB = intentMatchB ? '<div style="font-size:6.8pt;font-weight:500;color:var(--info);white-space:normal">' + esc(intentMatchB[0].replace(/^\[|\]$/g, "")) + '</div>' : '';
 
  bludSeen[mainUch4] = true;
  bCnt++;
@@ -704,7 +706,7 @@ function onGatewaySuccess(resp) {
  '<td class="r">' + fmtSot(areaValB) + '</td>' +
  '<td class="r">' + fmtPricePerSotTr(fullDsValB, areaValB) + '</td>' +
  '<td class="r">' + fmtMoney0(paidValB) + '</td>' +
- '<td class="r" style="color:var(--warn);font-weight:700">' + fmtMoney0(leftValB) + '</td>' +
+ '<td class="r" style="color:var(--warn);font-weight:700">' + fmtMoney0(leftValB) + intentHintB + '</td>' +
  '</tr>';
  }
  }
@@ -728,8 +730,11 @@ function onGatewaySuccess(resp) {
  if (!isTargetV) return;
 
  bludSeen[d4] = true;
- var nLabel = formatPlotWithParents(it.uch, it.src, it.form, it.note);
+ var fullNoteIt = (it.dsSt || "") + " " + (it.note || "");
+ var nLabel = formatPlotWithParents(it.uch, it.src, it.form, fullNoteIt);
  var fullDsIt = it.paidBlud + it.blud;
+ var intentMatchIt = fullNoteIt.match(/\[НАМЕРЕНИЕ[^\]]*\]/i);
+ var intentHintIt = intentMatchIt ? '<div style="font-size:6.8pt;font-weight:500;color:var(--info);white-space:normal">' + esc(intentMatchIt[0].replace(/^\[|\]$/g, "")) + '</div>' : '';
  bCnt++;
  bAreaSum += it.area;
  bPaidSum += it.paidBlud;
@@ -740,7 +745,7 @@ function onGatewaySuccess(resp) {
  '<td class="r">' + fmtSot(it.area) + '</td>' +
  '<td class="r">' + fmtPricePerSotTr(fullDsIt, it.area) + '</td>' +
  '<td class="r">' + fmtMoney0(it.paidBlud) + '</td>' +
- '<td class="r" style="color:var(--warn);font-weight:700">' + fmtMoney0(it.blud) + '</td>' +
+ '<td class="r" style="color:var(--warn);font-weight:700">' + fmtMoney0(it.blud) + intentHintIt + '</td>' +
  '</tr>';
  });
 
@@ -748,7 +753,7 @@ function onGatewaySuccess(resp) {
  bHtml += '<tr class="sum"><td>Итого без подписанного ДС (' + bCnt + ' уч.)</td><td class="r">' + fmtSot(bAreaSum) + '</td><td class="r">—</td><td class="r">' + fmtMoney0(bPaidSum) + '</td><td class="r">' + fmtMoney0(bRemSum) + '</td></tr>';
  }
 
- html += '<details class="sec-acc" id="sec-bludov"><summary><span><span class="caret">▸</span> 5. Доплата Блудову по ДС не произведена</span><span class="sec-meta">' + bCnt + ' участков · ' + fmtSot(bAreaSum) + ' · остаток ' + fmtMoney0(bRemSum) + '</span></summary><div class="sec-body"><table><thead><tr><th>Номер участка</th><th class="r" style="width:92px">Площадь, сот.</th><th class="r" style="width:92px">Цена за сотку</th><th class="r" style="width:115px">Оплачено Блудову</th><th class="r" style="width:115px">Осталось оплатить</th></tr></thead><tbody>' + (bHtml || '<tr><td colspan="5" class="empty-msg">Нет участков с неподписанным ДС</td></tr>') + '</tbody></table></div></details>';
+ html += '<details class="sec-acc" id="sec-bludov"><summary><span><span class="caret">▸</span> 5. Доплата Блудову по ДС не произведена</span><span class="sec-meta">' + bCnt + ' участков · ' + fmtSot(bAreaSum) + ' · остаток ' + fmtMoney0(bRemSum) + '</span></summary><div class="sec-body"><table><thead><tr><th>Номер участка</th><th class="r" style="width:92px">Площадь, сот.</th><th class="r" style="width:92px">Цена за сотку</th><th class="r" style="width:115px">Оплачено Блудову</th><th class="r" style="width:135px">Осталось оплатить</th></tr></thead><tbody>' + (bHtml || '<tr><td colspan="5" class="empty-msg">Нет участков с неподписанным ДС</td></tr>') + '</tbody></table></div></details>';
 
  // 6. Дороги (ЗОП)
  var rArea = roads.reduce(function(s, x) { return s + x.area; }, 0);
@@ -774,7 +779,7 @@ function onGatewaySuccess(resp) {
  }
  html += '<details class="sec-acc" id="sec-reorg"><summary><span><span class="caret">▸</span> 8. Реорганизованные и архивные исходные участки</span><span class="sec-meta">' + reorg.length + ' участков · ' + fmtInt(reArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th style="width:62px">Уч. №</th><th style="width:128px">Кадастровый номер</th><th style="width:120px">Посёлок</th><th class="r" style="width:62px">Пл., м²</th><th style="width:165px">Статус реорганизации</th><th>Примечание</th></tr></thead><tbody>' + (reHtml || '<tr><td colspan="6" class="empty-msg">Нет записей</td></tr>') + '</tbody></table></div></details>';
 
- // 9. Все не проданные участки по собственникам (без столбцов Уч. №, Покупка, Блудову, ₽)
+ // 9. Все не проданные участки по собственникам
  var byOwn = {
  "Молчанова Резеда": { list: [], area: 0, blud: 0 },
  "Новикова Анастасия": { list: [], area: 0, blud: 0 }
