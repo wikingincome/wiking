@@ -72,11 +72,6 @@ h1{
 }
 .blk-hdr-bar .blk-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .blk-hdr-bar small{font-size:8pt;font-weight:500;color:var(--dim)}
-.btn-mini{
- appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);
- font-family:inherit;font-size:7.6pt;font-weight:600;padding:3px 8px;border-radius:3px;cursor:pointer;
-}
-.btn-mini:hover{background:var(--soft)}
 .sobrano{margin:0 0 8px;font-size:8pt;color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .hero{
  background:var(--paper);border:1px solid var(--line);border-radius:3px;
@@ -115,32 +110,6 @@ tbody tr:hover td{background:var(--thsoft)}
 tr.sum:hover td{background:var(--soft)}
 td.empty-msg{text-align:center;color:var(--dim);padding:16px 8px;font-style:italic}
 
-tr.plot-row{cursor:pointer;transition:background .12s}
-tr.plot-row:hover td{background:var(--thsoft)}
-tr.plot-row.open td{background:var(--soft);border-bottom-color:transparent}
-.caret{display:inline-block;width:10px;color:var(--accent);font-size:8pt;transition:transform .15s}
-tr.plot-row.open .caret{transform:rotate(90deg)}
-.doc-pill{
- display:inline-block;font-size:6.8pt;font-weight:600;color:var(--accent);
- background:var(--paper);border:1px solid var(--line);border-radius:2px;padding:0 4px;
-}
-tr.plot-row.open .doc-pill{background:var(--accent);color:var(--on);border-color:var(--accent)}
-
-tr.det-row{display:none}
-tr.plot-row.open + tr.det-row{display:table-row}
-tr.det-row > td{padding:0 6px 8px 14px;background:var(--paper);border-bottom:1.5px solid var(--accent)}
-.det-box{
- background:var(--card);border:1px solid var(--line);border-radius:3px;overflow:hidden;margin-top:2px;
-}
-.det-hdr{
- display:flex;justify-content:space-between;align-items:center;padding:4px 8px;
- background:var(--thsoft);border-bottom:1px solid var(--line);font-size:7.4pt;color:var(--dim);
-}
-.sub-tbl{width:100%;border:none;font-size:7.5pt;line-height:1.28}
-.sub-tbl th{font-size:6.5pt;padding:3px 6px;background:var(--paper);border-bottom:1px solid var(--line)}
-.sub-tbl td{padding:3px 6px;border-bottom:1px solid var(--line)}
-.sub-tbl tr:last-child td{border-bottom:none}
-
 .mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:7.5pt;white-space:nowrap}
 .badge{
  display:inline-block;padding:1px 5px;border-radius:2px;font-size:7pt;font-weight:600;white-space:nowrap;
@@ -165,10 +134,9 @@ footer{
  }
  @page{size:A4;margin:10mm 10mm 10mm 12mm}
  body{background:#fff !important;color:#000 !important;padding:0 !important}
- .toolbar,.filters,.btn-mini{display:none !important}
+ .toolbar,.filters{display:none !important}
  .wrap{width:100% !important;min-height:auto !important;margin:0 !important;padding:0 !important;box-shadow:none !important;zoom:1 !important;transform:none !important}
  .hero,th,tr.sum td,.blk-hdr-bar{background:#f3f5f4 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
- tr.plot-row.open + tr.det-row{display:table-row !important}
  tr{break-inside:avoid}
 }
 </style>
@@ -187,24 +155,24 @@ footer{
 
 <div class="page">
  <div class="wrap">
- <h1>8-Доходы — Сводка поступлений, долгов и расходов</h1>
+ <h1>8-Доходы — Фактические поступления и подтверждённые расходы</h1>
  <div class="sobrano">
- <span>Сортировка по дате получения (ближайшая сверху) · помесячное сальдо поступлений и расходов</span>
+ <span>Только фактически поступившие деньги и подтверждённые оплаченные расходы (без плановых и неподтверждённых сумм)</span>
  <span id="metaDate">Ожидает авторизации</span>
  </div>
 
  <div class="hero">
  <div class="kpi"><b id="kpiContract">—</b><span>Сумма всех договоров</span></div>
- <div class="kpi ok"><b id="kpiPaid">—</b><span>Оплачено клиентами</span></div>
- <div class="kpi warn"><b id="kpiDebt">—</b><span>Общий остаток долга</span></div>
+ <div class="kpi ok"><b id="kpiPaid">—</b><span>Фактически поступило</span></div>
+ <div class="kpi warn"><b id="kpiDebt">—</b><span>Остаток долга (не поступило)</span></div>
  <div class="kpi mark"><b id="kpiOverdue">—</b><span>Просрочено (по сроку)</span></div>
  </div>
 
  <div class="filters">
  <button type="button" class="fchip active" id="chipDebt" onclick="setFilter('debt',this)">С активным долгом</button>
- <button type="button" class="fchip" onclick="setFilter('escrow',this)">Эскроу</button>
- <button type="button" class="fchip" onclick="setFilter('hyp',this)">Ипотека</button>
- <button type="button" class="fchip" onclick="setFilter('inst',this)">Рассрочка</button>
+ <button type="button" class="fchip" id="chipEscrow" onclick="setFilter('escrow',this)">Эскроу</button>
+ <button type="button" class="fchip" id="chipHyp" onclick="setFilter('hyp',this)">Ипотека</button>
+ <button type="button" class="fchip" id="chipInst" onclick="setFilter('inst',this)">Рассрочка</button>
  <button type="button" class="fchip" id="chipPaid" onclick="setFilter('paid',this)">Погашенные</button>
  <button type="button" class="fchip" id="chipAll" onclick="setFilter('all',this)">Все участки</button>
  <input type="text" class="fsearch" id="qSearch" placeholder="Поиск по участку..." oninput="renderTable()">
@@ -217,7 +185,7 @@ footer{
  <th style="width:92px">Участок</th>
  <th style="width:110px">Статус участка</th>
  <th class="r" style="width:98px">Сумма дог.</th>
- <th class="r" style="width:94px">Оплачено</th>
+ <th class="r" style="width:94px">Поступило</th>
  <th class="r" style="width:98px">Долг</th>
  <th style="width:92px">Срок получения</th>
  </tr>
@@ -228,7 +196,7 @@ footer{
  </table>
 
  <div class="blk-hdr-bar">
- <h2>Поступившие деньги от Клиентов</h2>
+ <h2>Фактически поступившие деньги и подтверждённые расходы</h2>
  <div class="blk-right">
  <small id="paidSub">—</small>
  </div>
@@ -237,8 +205,8 @@ footer{
  <thead>
  <tr>
  <th>Месяц</th>
- <th class="r" style="width:118px">Поступления</th>
- <th class="r" style="width:118px">Расходы за мес.</th>
+ <th class="r" style="width:122px">Поступило (факт)</th>
+ <th class="r" style="width:128px">Расходы (подтв.)</th>
  <th class="r" style="width:118px">Сальдо</th>
  </tr>
  </thead>
@@ -248,7 +216,7 @@ footer{
  </table>
 
  <footer style="margin-top:12px">
- <span>Источники: Реестр долгов Клиентов · Реестр расходов (лист «Итоги по месяцам»)</span>
+ <span>Источники: Реестр долгов Клиентов (факт оплат) · Реестр расходов (только статус «Подтвержден»)</span>
  <span id="footDate">Синхронизация: не выполнялась</span>
  </footer>
  </div>
@@ -259,7 +227,7 @@ var REPORT_TITLE = "8-Доходы";
 var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytasj7T-WwM9NmpzKHfuQTgEj7DdkZFriJl1f-GxurcXqJZYHV1g_UGp4boJL538cqkg/exec";
 var SESSION_KEY = "wiking_report_pass";
 
-var state = { rows: [], expByYm: {} };
+var state = { rows: [], expByYm: {}, expSourceMode: "" };
 var curFilter = "debt";
 var REF_DATE = new Date();
 var MONTHS_RU = {
@@ -407,24 +375,57 @@ function isPlotOverdue(items) {
 
 function parseReceiptInfo(dogRaw, dSum, termRaw, stRaw) {
  var dog = String(dogRaw || ""), term = String(termRaw || ""), st = String(stRaw || "");
- var mSt = st.match(/(?:чек|ФД|оплат)[^;()]*?(\d{1,2})\.(\d{1,2})\.(\d{4})/i) || st.match(/от\s+(\d{1,2})\.(\d{1,2})\.(\d{4})/i);
+ var endOfToday = new Date(REF_DATE.getFullYear(), REF_DATE.getMonth(), REF_DATE.getDate(), 23, 59, 59);
+ // 1. Ищем дату фактической оплаты строго рядом с упоминанием чека/ФД/оплачено/погашен в примечании (и не в будущем)
+ var mSt = st.match(/(?:чек|ФД|оплачен|погашен)[^;()]*?(\d{1,2})\.(\d{1,2})\.(\d{4})/i);
  if (mSt) {
- return new Date(parseInt(mSt[3], 10), parseInt(mSt[2], 10) - 1, parseInt(mSt[1], 10));
+ var dtSt = new Date(parseInt(mSt[3], 10), parseInt(mSt[2], 10) - 1, parseInt(mSt[1], 10));
+ if (dtSt <= endOfToday) return dtSt;
  }
+ // 2. Если долг = 0, проверяем дату погашения (срок), но только если она не в будущем
  var mTm = term.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);
  if (dSum === 0 && mTm) {
  var dt2 = new Date(parseInt(mTm[3], 10), parseInt(mTm[2], 10) - 1, parseInt(mTm[1], 10));
- if (dt2 <= REF_DATE) return dt2;
+ if (dt2 <= endOfToday) return dt2;
  }
+ // 3. Резерв: дата заключения договора в столбце «Договор / Основание» (также не в будущем)
  var mDg = dog.match(/от\s+(\d{1,2})\.(\d{1,2})\.(\d{4})/i);
  if (mDg) {
- return new Date(parseInt(mDg[3], 10), parseInt(mDg[2], 10) - 1, parseInt(mDg[1], 10));
+ var dt3 = new Date(parseInt(mDg[3], 10), parseInt(mDg[2], 10) - 1, parseInt(mDg[1], 10));
+ if (dt3 <= endOfToday) return dt3;
+ }
+ return null;
+}
+
+function parseExpenseDateYm(dateRaw) {
+ var s = String(dateRaw || "").trim();
+ if (!s) return null;
+ var m = s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{2,4})$/);
+ if (m) {
+ var d = parseInt(m[1], 10), mo = parseInt(m[2], 10), y = parseInt(m[3], 10);
+ if (y < 100) y += 2000;
+ if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+ return {
+ dt: new Date(y, mo - 1, d),
+ ymNum: y * 100 + mo,
+ ymStr: String(y).padStart(4, "0") + "-" + String(mo).padStart(2, "0")
+ };
+ }
+ }
+ var mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+ if (mIso) {
+ var y2 = parseInt(mIso[1], 10), mo2 = parseInt(mIso[2], 10), d2 = parseInt(mIso[3], 10);
+ return {
+ dt: new Date(y2, mo2 - 1, d2),
+ ymNum: y2 * 100 + mo2,
+ ymStr: String(y2).padStart(4, "0") + "-" + String(mo2).padStart(2, "0")
+ };
  }
  return null;
 }
 
 function wipeScreen(msg) {
- state = { rows: [], expByYm: {} };
+ state = { rows: [], expByYm: {}, expSourceMode: "" };
  document.getElementById("kpiContract").textContent = "—";
  document.getElementById("kpiPaid").textContent = "—";
  document.getElementById("kpiDebt").textContent = "—";
@@ -462,11 +463,15 @@ function groupRows(rows) {
 
 function renderPaidBlock(rows) {
  var expMap = state.expByYm || {};
+ var curYmNum = REF_DATE.getFullYear() * 100 + (REF_DATE.getMonth() + 1);
+ var curYmStr = String(REF_DATE.getFullYear()).padStart(4, "0") + "-" + String(REF_DATE.getMonth() + 1).padStart(2, "0");
  var mMap = {};
  var mOrder = [];
+ // Только фактически поступившие деньги за наступившие месяцы (k > 0 и k <= curYmNum)
  (rows || []).forEach(function(r) {
  if (r[2] > 0) {
  var k = r[8] || 0;
+ if (k <= 0 || k > curYmNum) return;
  if (!mMap[k]) {
  mMap[k] = { label: r[10] || "Без даты", ymStr: r[9] || "", sum: 0 };
  mOrder.push(k);
@@ -478,7 +483,9 @@ function renderPaidBlock(rows) {
 
  var tot = 0;
  var totExp = 0;
- Object.keys(expMap).forEach(function(k) { totExp += (expMap[k] || 0); });
+ Object.keys(expMap).forEach(function(ym) {
+ if (ym <= curYmStr) totExp += (expMap[ym] || 0);
+ });
  var html = mOrder.map(function(k) {
  var mg = mMap[k];
  tot += mg.sum;
@@ -494,10 +501,10 @@ function renderPaidBlock(rows) {
  }).join("");
 
  if (!html) {
- html = '<tr><td colspan="4" class="empty-msg">Нет данных о поступлениях</td></tr>';
+ html = '<tr><td colspan="4" class="empty-msg">Нет данных о фактических поступлениях</td></tr>';
  }
  document.getElementById("paidBody").innerHTML = html;
- document.getElementById("paidSub").textContent = mOrder.length + " мес. · поступления " + fmtMoney(tot) + " · расходы " + fmtMoney(totExp) + " · сальдо " + fmtSaldo(tot - totExp);
+ document.getElementById("paidSub").textContent = mOrder.length + " мес. · поступило " + fmtMoney(tot) + " · подтв. расходы " + fmtMoney(totExp) + " · сальдо " + fmtSaldo(tot - totExp);
 }
 
 function renderTable() {
@@ -575,7 +582,79 @@ function renderTable() {
  zoomSheet();
 }
 
+function buildConfirmedExpensesByYm(expTabs) {
+ var endOfToday = new Date(REF_DATE.getFullYear(), REF_DATE.getMonth(), REF_DATE.getDate(), 23, 59, 59);
+ var curYmStr = String(REF_DATE.getFullYear()).padStart(4, "0") + "-" + String(REF_DATE.getMonth() + 1).padStart(2, "0");
+ var out = {};
+
+ // Приоритет 1: прямой лист «Реестр расходов» — берём ТОЛЬКО строки со статусом «Подтвержден» и датой <= сегодня
+ var rawExpRows = expTabs["Реестр расходов"] || null;
+ if (rawExpRows && rawExpRows.length > 5) {
+ var hdrIdx = -1;
+ var iDate = -1, iSum = -1, iStat = -1;
+ for (var rIdx = 0; rIdx < Math.min(rawExpRows.length, 25); rIdx++) {
+ var row = rawExpRows[rIdx] || [];
+ var lowRow = row.map(function(c) { return String(c || "").trim().toLowerCase(); });
+ var dCol = lowRow.indexOf("дата");
+ var sCol = -1;
+ var stCol = -1;
+ lowRow.forEach(function(cell, ci) {
+ if (sCol < 0 && (cell === "сумма" || cell.indexOf("сумма") === 0)) sCol = ci;
+ if (stCol < 0 && (cell === "статус" || cell.indexOf("статус") !== -1)) stCol = ci;
+ });
+ if (dCol >= 0 && sCol >= 0 && stCol >= 0) {
+ hdrIdx = rIdx;
+ iDate = dCol;
+ iSum = sCol;
+ iStat = stCol;
+ break;
+ }
+ }
+
+ if (hdrIdx >= 0) {
+ for (var i = hdrIdx + 1; i < rawExpRows.length; i++) {
+ var er = rawExpRows[i];
+ if (!er || er.length <= Math.max(iDate, iSum, iStat)) continue;
+ var stVal = String(er[iStat] || "").trim().toLowerCase();
+ // Строгий фильтр: только «подтвержден» (исключаем «не подтвержден», пустые, отменённые и плановые)
+ if (stVal !== "подтвержден" && stVal !== "подтверждён") continue;
+ var dtInfo = parseExpenseDateYm(er[iDate]);
+ if (!dtInfo || dtInfo.dt > endOfToday || dtInfo.ymStr > curYmStr) continue;
+ var amt = parseNum(er[iSum]);
+ if (amt <= 0) continue;
+ out[dtInfo.ymStr] = (out[dtInfo.ymStr] || 0) + amt;
+ }
+ return { map: out, mode: "confirmed_registry" };
+ }
+ }
+
+ // Приоритет 2 (резерв): лист «Итоги по месяцам» — если есть колонка «Подтвержд», берём её, иначе итог за наступившие месяцы
+ var sumRows = expTabs["Итоги по месяцам"] || expTabs[Object.keys(expTabs)[0]] || [];
+ var confCol = -1;
+ var totCol = 4;
+ if (sumRows.length > 0) {
+ var shdr = (sumRows[0] || []).map(function(c) { return String(c || "").trim().toLowerCase(); });
+ shdr.forEach(function(cell, idx) {
+ if (cell.indexOf("подтвержд") !== -1 && cell.indexOf("не подтвержд") === -1) confCol = idx;
+ if (cell.indexOf("итого расходы") !== -1) totCol = idx;
+ });
+ }
+ for (var j = 1; j < sumRows.length; j++) {
+ var sr = sumRows[j];
+ if (!sr || sr.length < 2) continue;
+ var ym = String(sr[0] || "").trim();
+ if (/^\d{4}-\d{2}$/.test(ym) && ym <= curYmStr) {
+ var useIdx = confCol >= 0 ? confCol : totCol;
+ if (sr.length > useIdx) {
+ out[ym] = parseNum(sr[useIdx]);
+ }
+ }
+ }
+ return { map: out, mode: confCol >= 0 ? "confirmed_summary" : "summary_fallback" };
+}
+
 function onGatewaySuccess(resp) {
+ REF_DATE = new Date();
  var tabs = resp.tabs || resp.sheets || {};
  var mainRows = tabs["Реестр долгов Клиентов"] || tabs[Object.keys(tabs)[0]] || [];
  var parsed = [];
@@ -588,6 +667,11 @@ function onGatewaySuccess(resp) {
  if (obj.indexOf("ИТОГО") !== -1 || obj.indexOf("БЛОК") !== -1 || obj === "Объект" || obj.indexOf("РЕЕСТР") !== -1 || obj.indexOf("Дата") !== -1) continue;
  var cSum = parseNum(r[2]), pSum = parseNum(r[3]), dSum = parseNum(r[4]);
  var term = String(r[5] || "").trim(), st = String(r[6] || "").trim();
+ var stLow = st.toLowerCase();
+ // Если договор расторгнут и оформлен возврат средств клиенту, не считаем это доходом
+ var isCancelledRefund = (stLow.indexOf("расторгнут") !== -1 && stLow.indexOf("возврат") !== -1);
+ var factPaid = isCancelledRefund ? 0 : pSum;
+
  var dt = parseReceiptInfo(dogRaw, dSum, term, st);
  var ymNum = dt ? (dt.getFullYear() * 100 + (dt.getMonth() + 1)) : 0;
  var ymStr = dt ? (String(dt.getFullYear()).padStart(4, "0") + "-" + String(dt.getMonth() + 1).padStart(2, "0")) : "";
@@ -595,22 +679,13 @@ function onGatewaySuccess(resp) {
  var txtLow = (dogRaw + " " + term + " " + st).toLowerCase();
  var hasEsc = (txtLow.indexOf("эскроу") !== -1);
  var hasHyp = (txtLow.indexOf("ипотек") !== -1);
- var isOvTxt = (st.toLowerCase().indexOf("просроч") !== -1);
- parsed.push([obj, cSum, pSum, dSum, term, hasEsc, hasHyp, isOvTxt, ymNum, ymStr, ymLabel]);
+ var isOvTxt = (stLow.indexOf("просроч") !== -1);
+ parsed.push([obj, cSum, factPaid, dSum, term, hasEsc, hasHyp, isOvTxt, ymNum, ymStr, ymLabel]);
  }
 
- var nextExp = {};
+ var expRes = { map: {}, mode: "" };
  if (resp.extra && resp.extra.expensesMonthly) {
- var expTabs = resp.extra.expensesMonthly;
- var expRows = expTabs["Итоги по месяцам"] || expTabs[Object.keys(expTabs)[0]] || [];
- for (var j = 0; j < expRows.length; j++) {
- var er = expRows[j];
- if (!er || er.length < 5) continue;
- var ym = String(er[0] || "").trim();
- if (/^\d{4}-\d{2}$/.test(ym)) {
- nextExp[ym] = parseNum(er[4]);
- }
- }
+ expRes = buildConfirmedExpensesByYm(resp.extra.expensesMonthly);
  }
 
  if (!parsed.length) {
@@ -619,8 +694,8 @@ function onGatewaySuccess(resp) {
  }
 
  state.rows = parsed;
- state.expByYm = nextExp;
- REF_DATE = new Date();
+ state.expByYm = expRes.map;
+ state.expSourceMode = expRes.mode;
  var ts = resp.updatedAt || "";
  document.getElementById("metaDate").textContent = "Актуально: " + ts;
  document.getElementById("footDate").textContent = "Синхронизировано: " + ts;
