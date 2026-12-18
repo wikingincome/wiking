@@ -74,6 +74,24 @@ h1{
 .kpi.warn b{color:var(--warn)}
 .kpi.ok b{color:var(--ok)}
 .kpi.mark b{color:var(--mark)}
+details.recent-acc{
+  border:1px solid var(--accent);border-left:3.5px solid var(--accent);border-radius:3px;
+  margin:2px 0 8px;background:var(--card);
+}
+details.recent-acc > summary{
+  list-style:none;cursor:pointer;padding:6px 9px;background:var(--soft);font-size:8.3pt;
+  display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--ink);
+}
+details.recent-acc > summary::-webkit-details-marker{display:none}
+details.recent-acc[open] > summary{border-bottom:1px solid var(--line)}
+.recent-title{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.recent-cnt{
+  display:inline-block;padding:1px 6px;border-radius:2px;font-size:7pt;font-weight:700;
+  background:var(--accent);color:var(--on);
+}
+.recent-meta{font-size:7.2pt;color:var(--dim);white-space:nowrap}
+.recent-body{padding:0}
+.recent-body table{border:none;margin-bottom:0}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px;align-items:center}
 .fchip{
   border:1px solid var(--line);background:var(--paper);color:var(--ink);
@@ -109,6 +127,8 @@ footer{
   margin-top:auto;padding-top:8px;border-top:1px solid var(--line);
   font-size:7.5pt;color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;
 }
+footer a{color:var(--accent);text-decoration:none}
+footer a:hover{text-decoration:underline}
 @media print{
   :root, :root[data-theme="dark"]{
     --ground:#ffffff !important;--paper:#ffffff !important;--card:#ffffff !important;--ink:#000000 !important;
@@ -121,7 +141,8 @@ footer{
   body{background:#ffffff !important;color:#000000 !important;padding:0 !important}
   .toolbar,.filters,.nav-bar{display:none !important}
   .wrap{width:100% !important;min-height:auto !important;margin:0 !important;padding:0 !important;box-shadow:none !important;zoom:1 !important;transform:none !important}
-  .hero,th,tr.sum td,.blk-head,.blk-hdr,.grand-total{background:#f2f2f2 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .hero,th,tr.sum td,.blk-head,.blk-hdr,.grand-total,details.recent-acc > summary{background:#f2f2f2 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .recent-cnt{background:#000000 !important;color:#ffffff !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   tr{break-inside:avoid}
 }
 
@@ -166,6 +187,16 @@ details[open] > summary .caret{transform:rotate(90deg)}
       <div class="kpi"><b id="kpiGeneral">—</b><span>Общие / без привязки к участку</span></div>
     </div>
 
+    <details class="recent-acc" id="recentBox" open style="display:none">
+      <summary>
+        <span class="recent-title"><span class="caret">▸</span> <b>Поступило за последние 48 часов</b> <span class="recent-cnt" id="recentCnt">0</span></span>
+        <span class="recent-meta" id="recentPeriod">—</span>
+      </summary>
+      <div class="recent-body" id="recentContainer">
+        <table><tbody><tr><td class="empty-msg">Нет данных</td></tr></tbody></table>
+      </div>
+    </details>
+
     <div class="filters">
       <button type="button" class="fchip active" onclick="setFilter('all',this)">Все группы</button>
       <button type="button" class="fchip" onclick="setFilter('plot',this)">По объектам</button>
@@ -178,7 +209,7 @@ details[open] > summary .caret{transform:rotate(90deg)}
     </div>
 
     <footer>
-      <span>Источник: Реестр всех документов (защищённый шлюз)</span>
+      <span>Источник: <a href="https://docs.google.com/spreadsheets/d/1QKT4nundt8AINUdfoz2syhCYMJFNCTDIUl2jk97I5j0/edit" target="_blank" rel="noopener">Реестр всех документов</a> + <a href="https://docs.google.com/spreadsheets/d/1aJFctppmxo7-J-xgUV4vd2dsVEGLn5zFgDh3zib98qk/edit" target="_blank" rel="noopener">2027</a> (защищённый шлюз)</span>
       <span id="footDate">Синхронизация: не выполнялась</span>
     </footer>
   </div>
@@ -186,6 +217,8 @@ details[open] > summary .caret{transform:rotate(90deg)}
 <script>
 var REPORT_KEY = "docs";
 var REPORT_TITLE = "5-Документы все";
+var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytasj7T-WwM9NmpzKHfuQTgEj7DdkZFriJl1f-GxurcXqJZYHV1g_UGp4boJL538cqkg/exec";
+var SESSION_KEY = "wiking_report_pass";
 var state = { rows: [] };
 var curFilter = "all";
 
@@ -194,6 +227,85 @@ function declDoc(n) {
   if (n10 === 1 && n100 !== 11) return n + " документ";
   if (n10 >= 2 && n10 <= 4 && !(n100 >= 12 && n100 <= 14)) return n + " документа";
   return n + " документов";
+}
+
+function pad2(n) {
+  return n < 10 ? ("0" + n) : String(n);
+}
+
+function getMskNowInfo() {
+  var d = new Date();
+  try {
+    var parts = new Intl.DateTimeFormat("ru-RU", {
+      timeZone: "Europe/Moscow",
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: false
+    }).formatToParts(d);
+    var m = {};
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].type !== "literal") m[parts[i].type] = parseInt(parts[i].value, 10);
+    }
+    var yr = m.year, mo = m.month, dy = m.day;
+    var hr = m.hour === 24 ? 0 : m.hour;
+    var mi = m.minute, sc = m.second;
+    var utcMs = Date.UTC(yr, mo - 1, dy, hr, mi, sc);
+    return {
+      yr: yr, mo: mo, dy: dy, hr: hr, mi: mi, sc: sc,
+      utcMs: utcMs,
+      dayNum: yr * 10000 + mo * 100 + dy,
+      strFull: pad2(dy) + "." + pad2(mo) + "." + yr + " " + pad2(hr) + ":" + pad2(mi) + ":" + pad2(sc),
+      strShort: pad2(dy) + "." + pad2(mo) + "." + yr + " " + pad2(hr) + ":" + pad2(mi),
+      strDate: pad2(dy) + "." + pad2(mo) + "." + yr
+    };
+  } catch (e) {
+    var msk = new Date(d.getTime() + 3 * 3600 * 1000);
+    var yr2 = msk.getUTCFullYear(), mo2 = msk.getUTCMonth() + 1, dy2 = msk.getUTCDate();
+    var hr2 = msk.getUTCHours(), mi2 = msk.getUTCMinutes(), sc2 = msk.getUTCSeconds();
+    return {
+      yr: yr2, mo: mo2, dy: dy2, hr: hr2, mi: mi2, sc: sc2,
+      utcMs: Date.UTC(yr2, mo2 - 1, dy2, hr2, mi2, sc2),
+      dayNum: yr2 * 10000 + mo2 * 100 + dy2,
+      strFull: pad2(dy2) + "." + pad2(mo2) + "." + yr2 + " " + pad2(hr2) + ":" + pad2(mi2) + ":" + pad2(sc2),
+      strShort: pad2(dy2) + "." + pad2(mo2) + "." + yr2 + " " + pad2(hr2) + ":" + pad2(mi2),
+      strDate: pad2(dy2) + "." + pad2(mo2) + "." + yr2
+    };
+  }
+}
+
+function parseDocDate(raw) {
+  var s = String(raw || "").trim();
+  if (!s || s.indexOf("#") === 0) return null;
+  var yr, mo, dy, hr = 0, mi = 0, hasTime = false;
+  var mRu = s.match(/^(\d{1,2})\.(\d{2})\.(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/);
+  if (mRu) {
+    dy = parseInt(mRu[1], 10);
+    mo = parseInt(mRu[2], 10);
+    yr = parseInt(mRu[3], 10);
+    if (mRu[4] !== undefined) {
+      hr = parseInt(mRu[4], 10);
+      mi = parseInt(mRu[5], 10);
+      hasTime = true;
+    }
+  } else {
+    var mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?/);
+    if (!mIso) return null;
+    yr = parseInt(mIso[1], 10);
+    mo = parseInt(mIso[2], 10);
+    dy = parseInt(mIso[3], 10);
+    if (mIso[4] !== undefined) {
+      hr = parseInt(mIso[4], 10);
+      mi = parseInt(mIso[5], 10);
+      hasTime = true;
+    }
+  }
+  if (mo < 1 || mo > 12 || dy < 1 || dy > 31 || yr < 2000 || yr > 2100) return null;
+  return {
+    yr: yr, mo: mo, dy: dy, hr: hr, mi: mi, hasTime: hasTime,
+    dayNum: yr * 10000 + mo * 100 + dy,
+    utcMs: Date.UTC(yr, mo - 1, dy, hasTime ? hr : 23, hasTime ? mi : 59, hasTime ? 0 : 59),
+    disp: pad2(dy) + "." + pad2(mo) + "." + yr + (hasTime ? (" " + pad2(hr) + ":" + pad2(mi)) : "")
+  };
 }
 
 function toggleAllGroups(openState) {
@@ -225,11 +337,92 @@ function wipeScreen(msg) {
   document.getElementById("kpiPlots").textContent = "—";
   document.getElementById("kpiDrive").textContent = "—";
   document.getElementById("kpiGeneral").textContent = "—";
+  var rb = document.getElementById("recentBox");
+  if (rb) rb.style.display = "none";
+  var rc = document.getElementById("recentContainer");
+  if (rc) rc.innerHTML = '<table><tbody><tr><td class="empty-msg">Данные очищены</td></tr></tbody></table>';
   document.getElementById("grpContainer").innerHTML = '<table><tbody><tr><td class="empty-msg">Данные очищены. Введите пароль доступа для загрузки.</td></tr></tbody></table>';
   document.getElementById("metaDate").textContent = "Данные очищены";
   document.getElementById("footDate").textContent = "Синхронизация: очищено";
   setStatus("err", msg || "Данные очищены");
   zoomSheet();
+}
+
+function srcBadgeClass(src) {
+  var srcL = String(src || "").toLowerCase();
+  if (srcL.indexOf("вложение") !== -1 || srcL.indexOf("gmail") !== -1) return "mark";
+  if (srcL.indexOf("реестр документов") !== -1 || srcL.indexOf("диск") !== -1) return "ok";
+  return "info";
+}
+
+function renderRecent48h() {
+  var box = document.getElementById("recentBox");
+  var cntEl = document.getElementById("recentCnt");
+  var perEl = document.getElementById("recentPeriod");
+  var cont = document.getElementById("recentContainer");
+  if (!box || !cont) return;
+
+  var rows = state.rows || [];
+  var nowMsk = getMskNowInfo();
+  var cutoffMs = nowMsk.utcMs - 48 * 3600 * 1000;
+  var cutDate = new Date(cutoffMs);
+  var cutDayNum = cutDate.getUTCFullYear() * 10000 + (cutDate.getUTCMonth() + 1) * 100 + cutDate.getUTCDate();
+  var cutStr = pad2(cutDate.getUTCDate()) + "." + pad2(cutDate.getUTCMonth() + 1) + "." + cutDate.getUTCFullYear();
+
+  var recent = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var pd = parseDocDate(r[2]);
+    if (!pd) continue;
+    var inWindow = pd.hasTime
+      ? (pd.utcMs >= cutoffMs && pd.utcMs <= nowMsk.utcMs + 60000)
+      : (pd.dayNum >= cutDayNum && pd.dayNum <= nowMsk.dayNum);
+    if (inWindow) {
+      var numMatch = String(r[0] || "").match(/\d+/);
+      var numVal = numMatch ? parseInt(numMatch[0], 10) : 0;
+      recent.push({ row: r, pd: pd, numVal: numVal });
+    }
+  }
+
+  recent.sort(function(a, b) {
+    if (b.pd.dayNum !== a.pd.dayNum) return b.pd.dayNum - a.pd.dayNum;
+    if (b.pd.utcMs !== a.pd.utcMs) return b.pd.utcMs - a.pd.utcMs;
+    return b.numVal - a.numVal;
+  });
+
+  box.style.display = "";
+  if (cntEl) cntEl.textContent = declDoc(recent.length);
+  if (perEl) perEl.textContent = cutStr + " — " + nowMsk.strDate + " (МСК)";
+
+  if (!recent.length) {
+    cont.innerHTML = '<table><tbody><tr><td class="empty-msg">За последние 48 часов новых документов не поступало</td></tr></tbody></table>';
+    return;
+  }
+
+  var trs = recent.map(function(item) {
+    var r = item.row;
+    var obj = String(r[1] || "Общие / Без участка");
+    var isGen = obj.toLowerCase().indexOf("общие") !== -1 || obj.toLowerCase().indexOf("без участка") !== -1;
+    var objHtml = isGen
+      ? '<span class="badge dim">' + esc(obj) + '</span>'
+      : '<span class="mono n">' + esc(obj) + '</span>';
+    var bCls = srcBadgeClass(r[4]);
+    return '<tr>' +
+      '<td class="mono" style="color:var(--dim)">' + esc(r[0]) + '</td>' +
+      '<td class="mono">' + esc(item.pd.disp) + '</td>' +
+      '<td>' + objHtml + '</td>' +
+      '<td><div style="font-weight:600;word-break:break-word">' + esc(r[3]) + '</div><span class="badge ' + bCls + '" style="margin-top:2px">' + esc(r[4]) + '</span></td>' +
+      '<td>' + esc(r[5]) + '</td>' +
+      '</tr>';
+  }).join("");
+
+  cont.innerHTML = '<table><thead><tr>' +
+    '<th style="width:44px">№</th>' +
+    '<th style="width:68px">Дата</th>' +
+    '<th style="width:94px">Участок</th>' +
+    '<th style="width:215px">Документ и источник</th>' +
+    '<th>Краткое содержание / примечание</th>' +
+    '</tr></thead><tbody>' + trs + '</tbody></table>';
 }
 
 function renderGroups() {
@@ -264,13 +457,12 @@ function renderGroups() {
     var isGen = obj.toLowerCase().indexOf("общие") !== -1 || obj.toLowerCase().indexOf("без участка") !== -1;
     var titleHtml = isGen ? esc(obj) : ("Участок / объект № " + esc(obj));
     var trs = items.map(function(r) {
-      var srcL = String(r[5]).toLowerCase();
-      var bCls = (srcL.indexOf("вложение") !== -1 || srcL.indexOf("gmail") !== -1) ? "mark" : ((srcL.indexOf("реестр документов") !== -1 || srcL.indexOf("диск") !== -1) ? "ok" : "info");
+      var bCls = srcBadgeClass(r[4]);
       return '<tr>' +
         '<td class="mono" style="color:var(--dim)">' + esc(r[0]) + '</td>' +
         '<td class="mono">' + esc(r[2]) + '</td>' +
-        '<td><div style="font-weight:600;word-break:break-word">' + esc(r[4]) + '</div><span class="badge ' + bCls + '" style="margin-top:2px">' + esc(r[5]) + '</span></td>' +
-        '<td>' + esc(r[6]) + '</td>' +
+        '<td><div style="font-weight:600;word-break:break-word">' + esc(r[3]) + '</div><span class="badge ' + bCls + '" style="margin-top:2px">' + esc(r[4]) + '</span></td>' +
+        '<td>' + esc(r[5]) + '</td>' +
         '</tr>';
     }).join("");
     return '<details class="grp-acc"' + openAttr + '>' +
@@ -287,6 +479,9 @@ function renderGroups() {
 function onGatewaySuccess(resp) {
   var tabs = resp.tabs || {};
   var rows = tabs["Реестр документов"] || tabs[Object.keys(tabs)[0]] || [];
+  var hdr = rows.length ? rows[0] : [];
+  var isCompact = !!resp.compact || (hdr.length === 6 && String(hdr[3] || "").toLowerCase().indexOf("название") !== -1);
+
   var parsed = [];
   var allObjs = {};
   var driveCnt = 0, genCnt = 0;
@@ -295,19 +490,24 @@ function onGatewaySuccess(resp) {
     var r = rows[i];
     if (!r || r.length < 6) continue;
     var c0 = String(r[0] || "").trim();
-    var docName = String(r[5] || r[4] || "").trim();
-    if (!c0 || !docName || c0.toUpperCase().indexOf("ИТОГО") !== -1) continue;
     var obj = String(r[1] || "").trim() || "Общие / Без участка";
-    var src = String(r[6] || "").trim();
-    parsed.push([
-      c0,
-      obj,
-      String(r[2] || "").trim(),
-      String(r[3] || "").trim(),
-      docName,
-      src,
-      String(r[8] || r[7] || "").trim()
-    ]);
+    var dt = String(r[2] || "").trim();
+    var docName, src, note;
+
+    if (isCompact) {
+      docName = String(r[3] || "").trim();
+      src = String(r[4] || "").trim();
+      note = String(r[5] || "").trim();
+    } else {
+      docName = String(r[5] || r[4] || "").trim();
+      src = String(r[6] || "").trim();
+      note = String(r[8] || r[7] || "").trim();
+    }
+
+    if (!c0 || !docName || c0.toUpperCase().indexOf("ИТОГО") !== -1) continue;
+    // Единый компактный внутренний формат из 6 полей: [№, участок, дата, документ, источник, примечание]
+    parsed.push([c0, obj, dt, docName, src, note]);
+
     var isGen = obj.toLowerCase().indexOf("общие") !== -1 || obj.toLowerCase().indexOf("без участка") !== -1;
     if (isGen) genCnt++;
     else allObjs[obj] = 1;
@@ -325,15 +525,14 @@ function onGatewaySuccess(resp) {
   document.getElementById("kpiDrive").textContent = driveCnt;
   document.getElementById("kpiGeneral").textContent = genCnt;
 
-  var ts = resp.updatedAt || "";
-  document.getElementById("metaDate").textContent = "Актуально: " + ts + " МСК";
-  document.getElementById("footDate").textContent = "Синхронизировано: " + ts + " МСК";
-  setStatus("ok", "Обновлено из таблицы · " + ts);
+  var nowMsk = getMskNowInfo();
+  var tsShort = resp.updatedAt || nowMsk.strShort;
+  document.getElementById("metaDate").textContent = "Актуально: " + tsShort + " МСК";
+  document.getElementById("footDate").textContent = "Синхронизировано: " + tsShort + " МСК";
+  setStatus("ok", "Обновлено из таблицы · " + nowMsk.strFull + " МСК");
+  renderRecent48h();
   renderGroups();
 }
-
-var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytasj7T-WwM9NmpzKHfuQTgEj7DdkZFriJl1f-GxurcXqJZYHV1g_UGp4boJL538cqkg/exec";
-var SESSION_KEY = "wiking_report_pass";
 
 function zoomSheet() {
   var s = document.querySelector(".wrap") || document.querySelector(".sheet");
@@ -351,12 +550,12 @@ function zoomSheet() {
   }
 }
 
-function setStatus(state, text) {
+function setStatus(st, text) {
   var dot = document.getElementById("syncDot");
-  var st = document.getElementById("syncBox");
+  var box = document.getElementById("syncBox");
   var tx = document.getElementById("syncText");
-  if (dot) dot.className = "tb-dot" + (state ? " " + state : "");
-  if (st) st.className = "tb-status" + (state === "err" ? " err" : "");
+  if (dot) dot.className = "tb-dot" + (st ? " " + st : "");
+  if (box) box.className = "tb-status" + (st === "err" ? " err" : "");
   if (tx) tx.textContent = text;
 }
 
@@ -366,26 +565,6 @@ function esc(str) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-}
-
-function parseNum(val) {
-  if (typeof val === "number") return isNaN(val) ? 0 : val;
-  if (val == null) return 0;
-  var s = String(val).replace(/\u00a0/g, "").replace(/\s+/g, "").replace(/\u2212/g, "-").replace(/[₽руб.]/gi, "").replace(/,/g, ".");
-  if (!s || s === "-" || s === "—") return 0;
-  var n = parseFloat(s);
-  return isNaN(n) ? 0 : n;
-}
-
-function fmtMoney0(v) {
-  if (v === null || v === undefined || isNaN(v) || Math.round(v) === 0) return "0 ₽";
-  var absStr = Math.round(Math.abs(v)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") + " ₽";
-  return v < 0 ? "\u2212" + absStr : absStr;
-}
-
-function fmtMoney2(v) {
-  if (v === null || v === undefined || isNaN(v)) return "0,00 ₽";
-  return Number(v).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " ₽";
 }
 
 function loadFromGateway(forcePrompt) {
@@ -408,8 +587,8 @@ function loadFromGateway(forcePrompt) {
   setStatus("loading", "Загрузка данных из закрытой таблицы (до 35 сек)...");
 
   var finished = false;
-  var cbName = "__jsonpCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
-  var scriptEl = document.createElement("script");
+  var scriptEl = null;
+  var cbName = "";
   var abortCtrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
 
   var timer = setTimeout(function() {
@@ -420,7 +599,9 @@ function loadFromGateway(forcePrompt) {
     clearTimeout(timer);
     if (abortCtrl) { try { abortCtrl.abort(); } catch (e) {} }
     if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
-    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    if (cbName) {
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    }
   }
 
   function finishWithError(msg) {
@@ -462,23 +643,48 @@ function loadFromGateway(forcePrompt) {
     onGatewaySuccess(resp);
   }
 
-  window[cbName] = function(resp) { handlePayload(resp); };
-
   var baseUrl = SCRIPT_URL +
     "?report=" + encodeURIComponent(REPORT_KEY) +
     "&pass=" + encodeURIComponent(pass) +
-    "&_t=" + Date.now();
+    "&compact=1&_t=" + Date.now();
 
-  scriptEl.src = baseUrl + "&callback=" + encodeURIComponent(cbName);
-  document.head.appendChild(scriptEl);
+  function loadViaJsonp() {
+    if (finished) return;
+    cbName = "__jsonpCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+    window[cbName] = function(resp) { handlePayload(resp); };
+    scriptEl = document.createElement("script");
+    scriptEl.onerror = function() {
+      finishWithError("Не удалось загрузить данные со шлюза (проверьте сеть или VPN).");
+    };
+    scriptEl.src = baseUrl + "&callback=" + encodeURIComponent(cbName);
+    document.head.appendChild(scriptEl);
+  }
 
-  if (typeof fetch === "function") {
-    var fetchOpts = { method: "GET", mode: "cors", redirect: "follow", cache: "no-store" };
+  var isLocalFile = (typeof location !== "undefined") &&
+    (location.protocol === "file:" || location.protocol === "content:");
+
+  // Строго один запрос: сначала fetch (без cookies, чтобы исключить баг мультиаккаунта),
+  // JSONP запускается ТОЛЬКО как резерв при ошибке CORS или при открытии локального файла.
+  if (typeof fetch === "function" && !isLocalFile) {
+    var fetchOpts = {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      redirect: "follow",
+      cache: "no-store"
+    };
     if (abortCtrl) fetchOpts.signal = abortCtrl.signal;
     fetch(baseUrl, fetchOpts)
-      .then(function(r) { return r.json(); })
+      .then(function(r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
       .then(function(data) { handlePayload(data); })
-      .catch(function() {});
+      .catch(function() {
+        if (!finished) loadViaJsonp();
+      });
+  } else {
+    loadViaJsonp();
   }
 }
 
@@ -493,7 +699,6 @@ window.addEventListener("load", function() {
   try { saved = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
   if (saved) loadFromGateway(false);
 });
-
 </script>
 </body>
 </html>
