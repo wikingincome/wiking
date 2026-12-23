@@ -74,6 +74,7 @@ td.empty-msg{text-align:center;color:var(--muted);padding:16px 8px;font-style:it
 .notes ul{margin:0;padding-left:16px}
 .notes li{margin:2px 0}
 footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:7.5pt;color:var(--muted)}
+footer a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
 @media print{
   :root, :root[data-theme="dark"]{
     --ground:#ffffff !important; --paper:#ffffff !important; --ink:#000000 !important;
@@ -92,7 +93,7 @@ footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--rule);display:
 <div class="toolbar">
   <div class="tb-status" id="tbStatus">
     <span class="tb-dot" id="tbDot"></span>
-    <span id="syncText">Введите пароль для загрузки данных</span>
+    <span id="syncText">Введите пароль для загрузки данных · отчёт собран 23.12.2026 14:10 МСК</span>
   </div>
   <div class="tb-actions">
     <button type="button" class="btn" id="btnRefresh"><span class="spin">↻</span> Обновить из таблицы</button>
@@ -108,7 +109,7 @@ footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--rule);display:
         <h1>Трактор и Максим</h1>
       </div>
       <div class="meta" id="headerMeta">
-        <div>Ожидает авторизации</div>
+        <div>Собрано: <strong>23.12.2026 14:10 МСК</strong></div>
         <div id="headerSub">Для просмотра нажмите «Обновить из таблицы»</div>
       </div>
     </header>
@@ -158,16 +159,31 @@ footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--rule);display:
     </div>
 
     <footer>
-      <div>Источник: Реестр «Трактор и Максим» (защищённый шлюз)</div>
-      <div id="footerSync">Синхронизация: не выполнялась</div>
+      <div>Источник: <a href="https://docs.google.com/spreadsheets/d/1TYdSeq8dAxdYyxkigDP3KPnlFpykok0BrpXZ7Vt6yiQ/edit" target="_blank" rel="noopener">Google Таблица «Трактор и Максим»</a> (защищённый шлюз · таблица обновлена 23.12.2026 14:09 МСК)</div>
+      <div id="footerSync">Сборка: 23.12.2026 14:10 МСК</div>
     </footer>
   </div>
 </div>
-
 <script>
 var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytasj7T-WwM9NmpzKHfuQTgEj7DdkZFriJl1f-GxurcXqJZYHV1g_UGp4boJL538cqkg/exec";
 var REPORT_KEY = "tractor";
 var SESSION_KEY = "wiking_report_pass";
+
+function formatMskNow() {
+  try {
+    var parts = new Intl.DateTimeFormat("ru-RU", {
+      timeZone: "Europe/Moscow",
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: false
+    }).formatToParts(new Date());
+    var m = {};
+    for (var i = 0; i < parts.length; i++) m[parts[i].type] = parts[i].value;
+    return m.day + "." + m.month + "." + m.year + " " + m.hour + ":" + m.minute + ":" + m.second;
+  } catch (e) {
+    return "";
+  }
+}
 
 function zoomSheet() {
   var s = document.getElementById("sheet");
@@ -204,7 +220,7 @@ function esc(str) {
 
 function parseNum(val) {
   if (val == null) return null;
-  var s = String(val).replace(/\u00a0/g, "").replace(/\s+/g, "").replace(/\u2212/g, "-").replace(/,/g, ".");
+  var s = String(val).replace(/\r/g, "").replace(/\n/g, "").replace(/\u00a0/g, "").replace(/\s+/g, "").replace(/\u2212/g, "-").replace(/,/g, ".");
   if (!s || s === "-" || s === "—") return null;
   var n = Number(s);
   return isNaN(n) ? null : n;
@@ -288,12 +304,17 @@ function renderReport(payload) {
       if (c0 === "Дата") continue;
       maximRows.push({ d: c0, op: c1, note: c2, sum: c3 });
     } else if (section === "notes") {
-      if (c1 || c0) recRows.push(c1 || c0);
+      if (c0 && c1 && !/^\d+$/.test(c0)) {
+        recRows.push("<strong>" + esc(c0) + ":</strong> " + esc(c1));
+      } else if (c1 || c0) {
+        recRows.push(esc(c1 || c0));
+      }
     }
   }
 
+  var mskStamp = payload.updatedAt || formatMskNow();
   document.getElementById("headerMeta").innerHTML =
-    "<div>Актуально: <strong>" + esc(payload.updatedAt || "") + " МСК</strong></div>" +
+    "<div>Актуально: <strong>" + esc(mskStamp) + " МСК</strong></div>" +
     "<div>" + esc(subTitle) + "</div>";
 
   var tDebt = kpi["Долг Максима за трактор"];
@@ -360,7 +381,7 @@ function renderReport(payload) {
     notesArr.push("<strong>" + esc(key) + ":</strong> " + fmtMoney(item.val, false) + " ₽" + (item.note ? " (" + esc(item.note) + ")" : ""));
   }
   for (var y = 0; y < recRows.length; y++) {
-    notesArr.push(esc(recRows[y]));
+    notesArr.push(recRows[y]);
   }
   if (notesArr.length) {
     document.getElementById("notesList").innerHTML = notesArr.map(function(t) { return "<li>" + t + "</li>"; }).join("");
@@ -369,8 +390,9 @@ function renderReport(payload) {
     document.getElementById("notesBox").style.display = "none";
   }
 
-  document.getElementById("footerSync").textContent = "Синхронизировано: " + (payload.updatedAt || "") + " МСК";
-  setStatus("ok", "Обновлено из таблицы · " + (payload.updatedAt || ""));
+  var syncNow = formatMskNow() || mskStamp;
+  document.getElementById("footerSync").textContent = "Синхронизировано: " + syncNow + " МСК";
+  setStatus("ok", "Обновлено из таблицы · " + syncNow + " МСК");
   zoomSheet();
 }
 
