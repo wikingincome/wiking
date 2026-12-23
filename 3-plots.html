@@ -241,6 +241,25 @@ function colIdx(hdr, variants) {
  return -1;
 }
 
+function colIdxExact(hdr, variants) {
+ for (var i = 0; i < variants.length; i++) {
+ var v = variants[i].toLowerCase();
+ for (var j = 0; j < hdr.length; j++) {
+ if (hdr[j].toLowerCase().trim() === v) return j;
+ }
+ }
+ return -1;
+}
+
+function findTabByPrefix(tabs, exactName, prefix) {
+ if (tabs[exactName]) return tabs[exactName];
+ var keys = Object.keys(tabs);
+ for (var i = 0; i < keys.length; i++) {
+ if (keys[i].indexOf(prefix) === 0) return tabs[keys[i]];
+ }
+ return null;
+}
+
 function mapVillageName(rawPos) {
  var s = String(rawPos || "").trim();
  if (!s) return "Посёлок не определён";
@@ -334,10 +353,10 @@ function isHouseTransferred(stStr, noteStr) {
 
 function onGatewaySuccess(resp) {
  var tabs = resp.tabs || {};
- var mainRows = tabs["Реестр участков (все 951)"] || tabs[Object.keys(tabs)[0]] || [];
+ var mainRows = findTabByPrefix(tabs, "Реестр участков (все 951)", "Реестр участков") || tabs[Object.keys(tabs)[0]] || [];
  var buildingRows = tabs["Строящиеся дома"] || [];
  var houseRows = tabs["Реестр домов"] || [];
- var bludovRows = tabs["Доплата Блудову (91 уч.)"] || [];
+ var bludovRows = findTabByPrefix(tabs, "Доплата Блудову (91 уч.)", "Доплата Блудову") || [];
 
  if (mainRows.length < 5) {
  setStatus("err", "Ошибка: недостаточно строк в реестре участков");
@@ -348,7 +367,8 @@ function onGatewaySuccess(resp) {
  var iUch = colIdx(hdr, ["номер участка"]);
  var iSrc = colIdx(hdr, ["исходные"]);
  var iKad = colIdx(hdr, ["кадастровый номер"]);
- var iPos = colIdx(hdr, ["посёлок", "массив"]);
+ var iPosNew = colIdxExact(hdr, ["поселок", "посёлок"]);
+ var iPos = colIdx(hdr, ["посёлок / массив", "посёлок", "массив"]);
  var iType = colIdx(hdr, ["тип объекта"]);
  var iSt = colIdx(hdr, ["статус продажи"]);
  var iArea = colIdx(hdr, ["площадь"]);
@@ -385,6 +405,7 @@ function onGatewaySuccess(resp) {
  src: iSrc >= 0 ? String(r[iSrc] || "").trim() : "",
  kad: kad,
  pos: (iPos >= 0 ? String(r[iPos] || "").trim() : "") || "Посёлок не определён",
+ village: (iPosNew >= 0 && String(r[iPosNew] || "").trim()) ? String(r[iPosNew] || "").trim() : mapVillageName(iPos >= 0 ? String(r[iPos] || "").trim() : ""),
  type: iType >= 0 ? String(r[iType] || "").trim() : "",
  st: st || "Не продан",
  area: iArea >= 0 ? parseNum(r[iArea]) : 0,
@@ -491,7 +512,7 @@ function onGatewaySuccess(resp) {
  // 3. Не проданные участки в реализации (группировка по посёлкам)
  var byPos = {};
  unsold.forEach(function(it) {
- var villageName = mapVillageName(it.pos);
+ var villageName = it.village || mapVillageName(it.pos);
  if (!byPos[villageName]) byPos[villageName] = { list: [], area: 0, blud: 0 };
  byPos[villageName].list.push(it);
  byPos[villageName].area += it.area;
@@ -597,9 +618,9 @@ function onGatewaySuccess(resp) {
  if (isHouseTransferred(hStStr, hNoteStr)) continue;
 
  var rawPosStr = hiPos >= 0 ? String(hr[hiPos] || "").trim() : "";
- var villageStr = mapVillageName(rawPosStr);
  var bKeyH = basePlotKey(hObj);
  var plotInfo = plotLookup[hObj] || plotLookup[bKeyH] || null;
+ var villageStr = (plotInfo && plotInfo.village && plotInfo.village !== "Не определен") ? plotInfo.village : mapVillageName(rawPosStr);
  var finInfo = finByHouse[hObj] || finByHouse[bKeyH] || null;
 
  var expVal = (hiExp >= 0 ? parseNum(hr[hiExp]) : 0) || (finInfo ? finInfo.fct : 0);
@@ -671,14 +692,14 @@ function onGatewaySuccess(resp) {
  var mainUch4 = extract4Digits(rawUchB);
  var pInfo = plotLookup[rawUchB] || plotLookup[mainUch4] || null;
  var kadB = (biKadB >= 0 ? String(br[biKadB] || "").trim() : "") || (pInfo ? pInfo.kad : "");
- var posB = pInfo ? pInfo.pos : "";
- var villageB = mapVillageName(posB);
+ var villageB = pInfo ? (pInfo.village || mapVillageName(pInfo.pos)) : "";
 
  var isTargetVillage = (
  villageB.indexOf("Боброво") !== -1 ||
  villageB.indexOf("Белкино") !== -1 ||
  villageB.indexOf("Лисички") !== -1 ||
  villageB.indexOf("Викинг") !== -1 ||
+ villageB.indexOf("Лесное озеро") !== -1 ||
  kadB.indexOf("47:07:0157001") === 0
  );
  if (!isTargetVillage) continue;
@@ -719,12 +740,13 @@ function onGatewaySuccess(resp) {
  if (bludSeen[d4]) return;
  var dsLow = (it.dsSt || "").toLowerCase();
  if (dsLow.indexOf("не подписан") === -1) return;
- var vName = mapVillageName(it.pos);
+ var vName = it.village || mapVillageName(it.pos);
  var isTargetV = (
  vName.indexOf("Боброво") !== -1 ||
  vName.indexOf("Белкино") !== -1 ||
  vName.indexOf("Лисички") !== -1 ||
  vName.indexOf("Викинг") !== -1 ||
+ vName.indexOf("Лесное озеро") !== -1 ||
  it.kad.indexOf("47:07:0157001") === 0
  );
  if (!isTargetV) return;
@@ -758,21 +780,21 @@ function onGatewaySuccess(resp) {
  // 6. Дороги (ЗОП)
  var rArea = roads.reduce(function(s, x) { return s + x.area; }, 0);
  var rHtml = roads.map(function(it) {
- return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.own) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg || it.note) + '</td></tr>';
+ return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.village || mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.own) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg || it.note) + '</td></tr>';
  }).join("");
  rHtml += '<tr class="sum"><td colspan="3">Итого дороги и ЗОП (' + roads.length + ' уч.)</td><td class="r">' + fmtInt(rArea) + ' м²</td><td colspan="2">' + fmtHa(rArea) + ' га</td></tr>';
  html += '<details class="sec-acc" id="sec-roads"><summary><span><span class="caret">▸</span> 6. Дороги и проезды (ЗОП)</span><span class="sec-meta">' + roads.length + ' участков · ' + fmtInt(rArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Посёлок / массив</th><th class="r">Пл., м²</th><th>Собственник</th><th>Регистрация / основание</th></tr></thead><tbody>' + rHtml + '</tbody></table></div></details>';
 
  // 7. Проданные ранее
  var sHtml = sold.map(function(it) {
- return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.buy) + '</td><td>' + esc(it.dtSell) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.dog) + '</td></tr>';
+ return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.village || mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td>' + esc(it.buy) + '</td><td>' + esc(it.dtSell) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.dog) + '</td></tr>';
  }).join("");
  html += '<details class="sec-acc" id="sec-sold"><summary><span><span class="caret">▸</span> 7. Все проданные ранее участки</span><span class="sec-meta">' + sold.length + ' участков · ' + fmtInt(soldArea) + ' м²</span></summary><div class="sec-body"><table><thead><tr><th>Уч. №</th><th>Кадастровый номер</th><th>Посёлок</th><th class="r">Пл., м²</th><th>Покупатель</th><th>Продажа</th><th>Договор</th></tr></thead><tbody>' + sHtml + '</tbody></table></div></details>';
 
  // 8. Реорганизованные и архивные исходные участки
  var reArea = reorg.reduce(function(s, x) { return s + x.area; }, 0);
  var reHtml = reorg.map(function(it) {
- return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td><span class="badge dim">' + esc(it.st) + '</span></td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
+ return '<tr><td class="n mono">' + esc(it.uch) + '</td><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.village || mapVillageName(it.pos)) + '</td><td class="r">' + fmtInt(it.area) + '</td><td><span class="badge dim">' + esc(it.st) + '</span></td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
  }).join("");
  if (reorg.length) {
  reHtml += '<tr class="sum"><td colspan="3">Итого реорганизованных / архивных (' + reorg.length + ' уч.)</td><td class="r">' + fmtInt(reArea) + ' м²</td><td colspan="2">' + fmtHa(reArea) + ' га (исключены из активного портфеля)</td></tr>';
@@ -804,7 +826,7 @@ function onGatewaySuccess(resp) {
  var stLow = it.st.toLowerCase();
  var isRoad = (stLow.indexOf("дорога") !== -1 || stLow.indexOf("зоп") !== -1);
  var statusTag = isRoad ? ' <span class="badge info">Дорога / ЗОП</span>' : '';
- return '<tr><td class="mono">' + esc(it.kad) + '</td><td>' + esc(mapVillageName(it.pos)) + statusTag + '</td><td class="r">' + fmtInt(it.area) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
+ return '<tr><td class="mono">' + esc(it.kad) + '</td><td>' + esc(it.village || mapVillageName(it.pos)) + statusTag + '</td><td class="r">' + fmtInt(it.area) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.reg) + '</td><td style="font-size:7.1pt;color:var(--dim)">' + esc(it.note) + '</td></tr>';
  }).join("") : '<tr><td colspan="5" class="empty-msg">Нет непроданных участков, числящихся за этим собственником</td></tr>';
  return '<details class="grp-acc"><summary><span><span class="caret">▸</span> <b>' + esc(own) + '</b> — ' + g.list.length + ' уч. (' + fmtInt(g.area) + ' м² / ' + fmtHa(g.area) + ' га)</span><span class="acc-hint">развернуть / свернуть</span></summary><div class="acc-body"><table><thead><tr><th style="width:130px">Кадастровый номер</th><th style="width:135px">Посёлок / тип</th><th class="r" style="width:62px">Пл., м²</th><th>Регистрация права</th><th>Примечание</th></tr></thead><tbody>' + trs + '</tbody></table></div></details>';
  }).join("");
