@@ -1,0 +1,1264 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7-Реорганизация — Граф и реестр реорганизованных участков</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{
+  --ground:#e3e8e3;--paper:#f1f3ef;--card:#ffffff;--ink:#16222b;--dim:#5d6b6f;--line:#cfd8d1;
+  --accent:#2f6b52;--soft:#e3ece5;--mark:#a8632b;--marksoft:#f6ead9;--thsoft:#eef2ee;--on:#ffffff;
+  --warn:#a33b2b;--warnsoft:#fbeae8;--ok:#256847;--oksoft:#e2f2e9;--info:#2c5d8a;--infosoft:#e2ecf5;
+  --wire:#4c665c;--node-bg:#f8faf8;--node-border:#8aa397;
+  --hl-bg:#ffe066;--hl-border:#e65100;--hl-glow:rgba(230,81,0,.38);--hl-wire:#e65100;--hl-ink:#1a1100;
+  --hl-link-bg:#fff4cc;--hl-link-border:#d97706;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#0c1210;--paper:#111816;--card:#18211e;--ink:#e2e9e5;--dim:#98a7a1;--line:#2c3934;
+  --accent:#74b898;--soft:#20302a;--mark:#de975c;--marksoft:#3b2c1d;--thsoft:#1d2a25;--on:#0f1512;
+  --warn:#ef8a78;--warnsoft:#3b1d19;--ok:#6ec99b;--oksoft:#1a3327;--info:#8db8e3;--infosoft:#1c2a38;
+  --wire:#74b898;--node-bg:#1c2723;--node-border:#456356;
+  --hl-bg:#5e4200;--hl-border:#ffb300;--hl-glow:rgba(255,179,0,.45);--hl-wire:#ffb300;--hl-ink:#fff8e1;
+  --hl-link-bg:#382a08;--hl-link-border:#e09a1e;color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --ground:#0c1210;--paper:#111816;--card:#18211e;--ink:#e2e9e5;--dim:#98a7a1;--line:#2c3934;
+  --accent:#74b898;--soft:#20302a;--mark:#de975c;--marksoft:#3b2c1d;--thsoft:#1d2a25;--on:#0f1512;
+  --warn:#ef8a78;--warnsoft:#3b1d19;--ok:#6ec99b;--oksoft:#1a3327;--info:#8db8e3;--infosoft:#1c2a38;
+  --wire:#74b898;--node-bg:#1c2723;--node-border:#456356;
+  --hl-bg:#5e4200;--hl-border:#ffb300;--hl-glow:rgba(255,179,0,.45);--hl-wire:#ffb300;--hl-ink:#fff8e1;
+  --hl-link-bg:#382a08;--hl-link-border:#e09a1e;color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:none;text-size-adjust:none}
+body{
+  margin:0;background:var(--ground);color:var(--ink);font-size:9pt;line-height:1.38;
+  font-family:"IBM Plex Sans",ui-sans-serif,"Segoe UI",Roboto,sans-serif;
+  font-variant-numeric:tabular-nums lining-nums;
+  padding:12px 16px 20px;
+}
+.toolbar{
+  max-width:210mm;margin:0 auto 10px;display:flex;justify-content:space-between;align-items:center;
+  gap:10px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:4px;
+  padding:7px 12px;box-shadow:0 1px 2px rgba(0,0,0,.06);
+}
+.tb-status{display:flex;align-items:center;gap:8px;font-size:8.5pt;color:var(--dim);min-width:0}
+.tb-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);flex:0 0 auto}
+.tb-dot.ok{background:var(--ok)}
+.tb-dot.loading{background:var(--mark);animation:pulse 1s infinite ease-in-out}
+.tb-dot.err{background:var(--warn)}
+.tb-status.err{color:var(--warn)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.tb-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.btn{
+  appearance:none;border:1px solid var(--accent);background:var(--accent);color:var(--on);
+  font-family:inherit;font-size:8.5pt;font-weight:600;
+  padding:5px 12px;border-radius:3px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+  line-height:1.2;transition:opacity .15s;
+}
+.btn:hover{opacity:.88}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.sec{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.sec:hover{background:var(--soft);opacity:1}
+.spin{display:inline-block}
+.btn.busy .spin{animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+
+.page{overflow-x:hidden}
+.wrap{
+  width:210mm;min-height:297mm;margin:0 auto;padding:10mm 12mm 8mm;background:var(--card);
+  box-shadow:0 1px 3px rgba(0,0,0,.1);display:flex;flex-direction:column;
+}
+h1{
+  font-family:"Literata","Iowan Old Style","Palatino Linotype",Georgia,serif;
+  font-size:17pt;margin:0 0 2px;font-weight:700;letter-spacing:-.01em;line-height:1.15;
+}
+.sobrano{margin:0 0 8px;font-size:8pt;color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.hero{
+  background:var(--paper);border:1px solid var(--line);border-radius:3px;
+  padding:8px 12px;margin-bottom:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;
+}
+.kpi b{
+  display:block;font-family:"Literata","Iowan Old Style",Georgia,serif;
+  font-size:13pt;font-weight:700;letter-spacing:-.02em;line-height:1.15;
+}
+.kpi span{display:block;color:var(--dim);font-size:7.4pt;margin-top:2px}
+.kpi.warn b{color:var(--warn)}
+.kpi.ok b{color:var(--ok)}
+.kpi.mark b{color:var(--mark)}
+
+.filters{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0 10px;align-items:center}
+.fchip{
+  border:1px solid var(--line);background:var(--paper);color:var(--ink);
+  font-size:7.5pt;padding:3px 8px;border-radius:3px;cursor:pointer;font-weight:500;
+}
+.fchip.active{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.fsearch{
+  margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  font-size:7.8pt;padding:3px 8px;border-radius:3px;width:175px;font-family:inherit;
+}
+.fsearch.has-val{border-color:var(--hl-border);box-shadow:0 0 0 2px var(--hl-glow)}
+
+/* Карточки цепочек реорганизации с направленным графом */
+.chain-card{
+  border:1px solid var(--line);border-radius:5px;background:var(--card);
+  margin-bottom:9px;overflow:hidden;break-inside:avoid;page-break-inside:avoid;
+}
+.chain-head{
+  background:var(--paper);border-bottom:1px solid var(--line);
+  padding:5px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.chain-title{font-weight:700;font-size:8.3pt;color:var(--ink);display:flex;align-items:center;gap:6px}
+.chain-id{
+  font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:7.2pt;
+  background:var(--soft);color:var(--accent);padding:1px 5px;border-radius:3px;font-weight:700;
+}
+.chain-meta{font-size:7.3pt;color:var(--dim);display:flex;align-items:center;gap:6px;white-space:nowrap}
+
+.graph-box{
+  position:relative;padding:10px 12px;background:var(--card);
+}
+svg.flow-wires{
+  position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible;
+}
+.stages-row{
+  position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:48px;
+}
+.stages-row.many-stages{gap:24px}
+.stage-col{
+  flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:7px;justify-content:center;
+}
+.stage-lbl{
+  font-size:6.6pt;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+  color:var(--dim);text-align:center;margin-bottom:2px;
+}
+.node-box{
+  border:1.5px solid var(--node-border);background:var(--node-bg);border-radius:6px;
+  padding:5px 7px;box-shadow:0 1px 2px rgba(0,0,0,.04);transition:opacity .15s,box-shadow .15s;cursor:pointer;
+}
+.node-box:hover{box-shadow:0 0 0 2px rgba(47,107,82,.2)}
+.node-box.role-src{border-style:dashed;border-color:var(--dim);background:var(--paper)}
+.node-box.role-ext-src{border-style:dashed;border-color:var(--info);background:var(--infosoft)}
+.node-box.role-ext-dst{border-style:solid;border-color:var(--info);background:var(--infosoft)}
+.node-box.role-mid{border-style:dashed;border-color:var(--info);background:var(--infosoft)}
+.node-box.role-sold{border-color:var(--ok);background:var(--oksoft)}
+.node-box.role-unsold{border-color:var(--accent);background:var(--soft)}
+.node-box.role-unpaid{border-color:var(--warn);background:var(--warnsoft)}
+.chain-card.has-search .node-box:not(.match-hit):not(.match-linked){opacity:.5}
+.node-box.match-linked{
+  background:var(--hl-link-bg) !important;border-color:var(--hl-link-border) !important;
+  border-width:2px;box-shadow:0 0 0 2px rgba(217,119,6,.22);opacity:1 !important;
+}
+.node-box.match-hit{
+  background:var(--hl-bg) !important;border-color:var(--hl-border) !important;
+  border-style:solid !important;border-width:2.5px;
+  box-shadow:0 0 0 3px var(--hl-glow),0 2px 8px rgba(230,81,0,.24);
+  opacity:1 !important;position:relative;z-index:3;
+}
+.node-box.match-hit .node-num{color:var(--hl-ink)}
+.node-box.match-hit .node-pct{border-color:var(--hl-border);color:var(--hl-ink)}
+tr.match-row td{background:var(--hl-link-bg)}
+
+.node-top{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:2px}
+.node-num{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-weight:700;font-size:8.6pt;color:var(--ink)}
+.node-pct{
+  font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:7.1pt;font-weight:700;
+  padding:1px 5px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--ink);
+}
+.node-sub{
+  font-size:7pt;color:var(--dim);display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;
+}
+.node-foot{
+  margin-top:3px;padding-top:2px;border-top:1px dotted var(--line);
+  font-size:7pt;display:flex;justify-content:space-between;align-items:center;gap:4px;
+}
+.node-owner{color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node-flow{
+  margin-top:2px;padding-top:2px;border-top:1px dashed var(--line);
+  font-size:6.5pt;line-height:1.25;color:var(--dim);
+}
+.node-flow b{color:var(--ink);font-weight:600}
+.node-box.match-hit .node-flow,.node-box.match-hit .node-flow b{color:var(--hl-ink)}
+.focus-bar{
+  display:none;background:var(--hl-link-bg);border-bottom:1px solid var(--hl-link-border);
+  padding:4px 9px;font-size:7.3pt;color:var(--hl-ink);line-height:1.3;
+}
+.focus-bar.show{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.focus-clear{
+  border:1px solid var(--hl-border);background:var(--card);color:var(--ink);
+  font-size:6.8pt;padding:1px 6px;border-radius:3px;cursor:pointer;font-weight:600;
+}
+
+.chain-note{
+  background:var(--thsoft);border-top:1px solid var(--line);
+  padding:4px 9px;font-size:7.2pt;color:var(--dim);line-height:1.32;
+}
+
+.badge{
+  display:inline-block;padding:1px 5px;border-radius:2px;font-size:6.7pt;font-weight:600;white-space:nowrap;
+  background:var(--soft);color:var(--accent);
+}
+.badge.warn{background:var(--warnsoft);color:var(--warn)}
+.badge.mark{background:var(--marksoft);color:var(--mark)}
+.badge.ok{background:var(--oksoft);color:var(--ok)}
+.badge.info{background:var(--infosoft);color:var(--info)}
+.badge.dim{background:var(--paper);color:var(--dim);border:1px solid var(--line)}
+
+details.sec-acc{margin:10px 0 6px;border:1px solid var(--line);border-radius:3px;background:var(--card)}
+details.sec-acc > summary{
+  list-style:none;cursor:pointer;padding:6px 8px;font-family:"Literata",Georgia,serif;
+  font-size:10pt;font-weight:700;color:var(--ink);background:var(--paper);
+  border-bottom:1.5px solid var(--accent);display:flex;justify-content:space-between;align-items:baseline;gap:8px;
+}
+details.sec-acc > summary::-webkit-details-marker{display:none}
+details.sec-acc:not([open]) > summary{border-bottom:none;background:var(--card)}
+details.sec-acc > .sec-body{padding:6px 8px}
+
+table{width:100%;border-collapse:collapse;font-size:7.5pt;line-height:1.28;background:var(--card);border:1px solid var(--line)}
+th,td{text-align:left;padding:3.5px 5px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:6.7pt;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.03em;background:var(--thsoft)}
+td.r,th.r{text-align:right;white-space:nowrap}
+.mono{font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:7.1pt;white-space:nowrap}
+
+footer{
+  margin-top:auto;padding-top:8px;border-top:1px solid var(--line);
+  font-size:7.5pt;color:var(--dim);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;
+}
+footer a{color:var(--accent);font-weight:600;text-decoration:none;border-bottom:1px dotted var(--accent)}
+
+@media print{
+  :root, :root[data-theme="dark"]{
+    --ground:#ffffff !important;--paper:#f4f4f4 !important;--card:#ffffff !important;--ink:#000000 !important;
+    --dim:#222222 !important;--line:#444444 !important;--accent:#000000 !important;--soft:#f0f0f0 !important;
+    --mark:#000000 !important;--marksoft:#f0f0f0 !important;--thsoft:#f4f4f4 !important;--on:#ffffff !important;
+    --warn:#000000 !important;--warnsoft:#f0f0f0 !important;--ok:#000000 !important;--oksoft:#f0f0f0 !important;
+    --info:#000000 !important;--infosoft:#f0f0f0 !important;--wire:#000000 !important;
+    --node-bg:#ffffff !important;--node-border:#000000 !important;color-scheme:light !important;
+  }
+  @page{size:A4;margin:10mm 10mm 10mm 12mm}
+  body{background:#ffffff !important;color:#000000 !important;padding:0 !important}
+  .toolbar,.filters{display:none !important}
+  .wrap{width:100% !important;min-height:auto !important;margin:0 !important;padding:0 !important;box-shadow:none !important;zoom:1 !important;transform:none !important}
+  .chain-card{break-inside:avoid;page-break-inside:avoid;border:1.2px solid #000 !important}
+  .node-box,.node-box.match-hit,.node-box.match-linked{border:1.5px solid #000 !important;background:#fff !important;box-shadow:none !important;opacity:1 !important}
+  .chain-card.has-search .node-box:not(.match-hit):not(.match-linked){opacity:1 !important}
+  .node-box.role-src,.node-box.role-ext-src,.node-box.role-mid{border-style:dashed !important}
+  .focus-bar{display:none !important}
+  tr.match-row td{background:#fff !important}
+  .hero,.chain-head,.chain-note,th{background:#f2f2f2 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+.empty-box{border:1px solid var(--line);border-radius:4px;padding:18px 12px;text-align:center;color:var(--dim);font-style:italic;background:var(--paper);margin:6px 0 10px}
+td.empty-msg{text-align:center;color:var(--dim);padding:14px 8px;font-style:italic}
+</style>
+</head>
+<body>
+<div class="toolbar">
+  <div class="tb-status" id="syncBox">
+    <span class="tb-dot" id="syncDot"></span>
+    <span id="syncText">Введите пароль для загрузки данных · отчёт собран 26.12.2026 13:01 МСК</span>
+  </div>
+  <div class="tb-actions">
+    <button type="button" class="btn" id="btnRefresh"><span class="spin">↻</span> Обновить из таблицы</button>
+    <button type="button" class="btn sec" onclick="window.print()">Печать / PDF</button>
+  </div>
+</div>
+
+<div class="page">
+  <div class="wrap">
+    <h1>Реорганизованные участки — схема образования</h1>
+    <div class="sobrano">
+      <span id="subPortfolio">Граф преобразования исходных участков, долей площади и связей</span>
+      <span id="metaDate">Ожидает авторизации · Сборка: 26.12.2026 13:01 МСК</span>
+    </div>
+
+    <div class="hero">
+      <div class="kpi"><b id="kpiChains">—</b><span id="kpiChainsSub">Цепочек преобразований</span></div>
+      <div class="kpi mark"><b id="kpiSrc">—</b><span id="kpiSrcSub">Исходных участков снято</span></div>
+      <div class="kpi ok"><b id="kpiDst">—</b><span id="kpiDstSub">Образовано новых участков</span></div>
+      <div class="kpi"><b id="kpiArea">—</b><span id="kpiAreaSub">Общая площадь контура</span></div>
+    </div>
+
+    <div class="filters">
+      <button type="button" class="fchip active" data-kind="all" onclick="setKindFilter('all', this)">Все цепочки</button>
+      <button type="button" class="fchip" data-kind="multi" onclick="setKindFilter('multi', this)">Многоступенчатые</button>
+      <button type="button" class="fchip" data-kind="split" onclick="setKindFilter('split', this)">Раздел (1 → N)</button>
+      <button type="button" class="fchip" data-kind="merge" onclick="setKindFilter('merge', this)">Объединение (N → 1)</button>
+      <button type="button" class="fchip" data-kind="redist" onclick="setKindFilter('redist', this)">Перераспределение</button>
+      <button type="button" class="fchip" data-kind="rename" onclick="setKindFilter('rename', this)">Смена КН (1 → 1)</button>
+      <input type="text" class="fsearch" id="qSearch" placeholder="Поиск: участок, КН, ФИО..." oninput="applyFilters()">
+    </div>
+
+    <div id="chainsContainer">
+      <div class="empty-box">Нажмите «Обновить из таблицы» и введите пароль для загрузки данных</div>
+    </div>
+
+    <details class="sec-acc" id="secTable">
+      <summary>
+        <span>▸ Сводная таблица всех связей «Исходный → Образованный»</span>
+        <span style="font-family:'IBM Plex Sans',sans-serif;font-size:7.4pt;font-weight:500;color:var(--dim)" id="tblMeta">ожидает загрузки</span>
+      </summary>
+      <div class="sec-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:52px">Цепочка</th>
+              <th style="width:115px">Тип операции</th>
+              <th>Исходные участки (№, площадь)</th>
+              <th>Образованные участки (№, площадь, доля)</th>
+              <th>Текущий статус / собственник</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTableBody">
+            <tr><td colspan="5" class="empty-msg">Нажмите «Обновить из таблицы» и введите пароль для загрузки данных</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+
+    <footer>
+      <span>Источник: <a href="https://docs.google.com/spreadsheets/d/1NsL1eJRC4qwBZZVEYUpimlknKSdtuoIEBOZZ_imslrM/edit" target="_blank" rel="noopener">Google Таблица «Реестр участков и домов»</a> (защищённый шлюз)</span>
+      <span id="footDate">Сборка: 26.12.2026 13:01 МСК</span>
+    </footer>
+  </div>
+</div>
+<script>
+var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbytasj7T-WwM9NmpzKHfuQTgEj7DdkZFriJl1f-GxurcXqJZYHV1g_UGp4boJL538cqkg/exec";
+var REPORT_KEY = "reorg";
+var FALLBACK_REPORT_KEY = "plots";
+var REPORT_TITLE = "7-Реорганизация";
+var SESSION_KEY = "wiking_report_pass";
+var GEOM_OVERLAY = null;
+
+var CHAINS = [];
+var CURRENT_KIND = "all";
+var SELECTED_NODE = null;
+
+function formatMskNow() {
+  try {
+    var parts = new Intl.DateTimeFormat("ru-RU", {
+      timeZone: "Europe/Moscow",
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+      hour12: false
+    }).formatToParts(new Date());
+    var m = {};
+    for (var i = 0; i < parts.length; i++) m[parts[i].type] = parts[i].value;
+    return m.day + "." + m.month + "." + m.year + " " + m.hour + ":" + m.minute + ":" + m.second;
+  } catch (e) {
+    return "";
+  }
+}
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function fmtInt(n) {
+  return Math.round(n || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
+}
+
+function fmtHa(n) {
+  return ((n || 0) / 10000).toFixed(4).replace(".", ",");
+}
+
+function parseNum(v) {
+  if (typeof v === "number") return isNaN(v) ? 0 : v;
+  var s = String(v || "").replace(/\r/g, "").replace(/\n/g, "").replace(/\u00a0/g, "").replace(/\s+/g, "").replace(/\u2212/g, "-").replace(/,/g, ".");
+  var n = parseFloat(s);
+  return isNaN(n) ? 0 : n;
+}
+
+function setStatus(state, text) {
+  var dot = document.getElementById("syncDot");
+  var st = document.getElementById("syncBox");
+  var tx = document.getElementById("syncText");
+  if (dot) dot.className = "tb-dot" + (state ? " " + state : "");
+  if (st) st.className = "tb-status" + (state === "err" ? " err" : "");
+  if (tx) tx.textContent = text;
+}
+
+function zoomSheet() {
+  var s = document.querySelector(".wrap");
+  if (!s) return;
+  s.style.zoom = "";
+  s.style.transform = "";
+  var k = (document.documentElement.clientWidth - 32) / s.offsetWidth;
+  if (k < 1) {
+    if (typeof CSS !== "undefined" && CSS.supports && CSS.supports("zoom", "1")) {
+      s.style.zoom = k;
+    } else {
+      s.style.transformOrigin = "top left";
+      s.style.transform = "scale(" + k + ")";
+    }
+  }
+}
+
+function wipeScreen(msg) {
+  CHAINS = [];
+  GEOM_OVERLAY = null;
+  SELECTED_NODE = null;
+  CURRENT_KIND = "all";
+  document.querySelectorAll(".fchip").forEach(function(el) {
+    el.classList.toggle("active", el.getAttribute("data-kind") === "all");
+  });
+  var qEl = document.getElementById("qSearch");
+  if (qEl) { qEl.value = ""; qEl.classList.remove("has-val"); }
+  document.getElementById("kpiChains").textContent = "—";
+  document.getElementById("kpiSrc").textContent = "—";
+  document.getElementById("kpiDst").textContent = "—";
+  document.getElementById("kpiArea").textContent = "—";
+  document.getElementById("kpiAreaSub").textContent = "Общая площадь контура";
+  document.getElementById("chainsContainer").innerHTML = '<div class="empty-box">Данные очищены. Введите пароль доступа для загрузки.</div>';
+  document.getElementById("summaryTableBody").innerHTML = '<tr><td colspan="5" class="empty-msg">Данные очищены. Введите пароль доступа для загрузки.</td></tr>';
+  document.getElementById("tblMeta").textContent = "очищено";
+  document.getElementById("metaDate").textContent = "Данные очищены";
+  document.getElementById("footDate").textContent = "Синхронизация: очищено";
+  setStatus("err", msg || "Данные очищены");
+  zoomSheet();
+}
+
+function setKindFilter(kind, btn) {
+  CURRENT_KIND = kind;
+  document.querySelectorAll(".fchip").forEach(function(el) {
+    el.classList.toggle("active", el.getAttribute("data-kind") === kind);
+  });
+  applyFilters();
+}
+
+function selectNode(cIdx, num) {
+  if (SELECTED_NODE && SELECTED_NODE.cIdx === cIdx && SELECTED_NODE.num === num) {
+    SELECTED_NODE = null;
+  } else {
+    SELECTED_NODE = { cIdx: cIdx, num: num };
+  }
+  applyFilters(true);
+}
+
+function clearSelection() {
+  SELECTED_NODE = null;
+  var qEl = document.getElementById("qSearch");
+  if (qEl && qEl.value) qEl.value = "";
+  applyFilters(true);
+}
+
+function buildFocusSummary(c, hitNums) {
+  var hitList = Object.keys(hitNums);
+  if (!hitList.length) return "";
+  var nodeMap = {};
+  c.stages.forEach(function(st) { st.forEach(function(nd) { nodeMap[nd.num] = nd; }); });
+  var lines = [];
+  hitList.slice(0, 3).forEach(function(num) {
+    var nd = nodeMap[num];
+    if (!nd) return;
+    var outs = (c.edges || []).filter(function(e) { return e[0] === num && e[2] > 0; });
+    var ins = (c.edges || []).filter(function(e) { return e[1] === num && e[2] > 0; });
+    if (outs.length) {
+      var sumOut = outs.reduce(function(a, e) { return a + e[2]; }, 0);
+      var parts = outs.map(function(e) {
+        var pct = nd.area > 0 ? Math.round(e[2] / nd.area * 100) : 0;
+        return "<b>" + esc(e[1]) + "</b> (" + fmtInt(e[2]) + " м², " + pct + "%)";
+      }).join(" + ");
+      lines.push("<b>" + esc(num) + "</b> (" + fmtInt(nd.area) + " м²) → " + parts + " = <b>" + fmtInt(sumOut) + " м²</b>");
+    } else if (ins.length) {
+      var sumIn = ins.reduce(function(a, e) { return a + e[2]; }, 0);
+      var partsIn = ins.map(function(e) {
+        var pct = nd.area > 0 ? Math.round(e[2] / nd.area * 100) : 0;
+        return "<b>" + esc(e[0]) + "</b> (" + fmtInt(e[2]) + " м², " + pct + "%)";
+      }).join(" + ");
+      lines.push("<b>" + esc(num) + "</b> (" + fmtInt(nd.area) + " м²) ← " + partsIn + " = <b>" + fmtInt(sumIn) + " м²</b>");
+    }
+  });
+  return lines.join("<br>");
+}
+
+function applyFilters(fromClick) {
+  var qEl = document.getElementById("qSearch");
+  var q = (qEl && qEl.value ? qEl.value : "").toLowerCase().trim();
+  if (!fromClick && q) SELECTED_NODE = null;
+  if (qEl) qEl.classList.toggle("has-val", !!q);
+
+  CHAINS.forEach(function(c, cIdx) {
+    var card = document.getElementById("chain-" + cIdx);
+    if (!card) return;
+    var k = card.getAttribute("data-kind");
+    var txt = card.textContent.toLowerCase();
+    var okKind = (CURRENT_KIND === "all" || k === CURRENT_KIND);
+    var okQuery = (!q || txt.indexOf(q) !== -1);
+    var visible = okKind && okQuery;
+    card.style.display = visible ? "" : "none";
+
+    var tr = document.querySelector('#summaryTableBody tr[data-chain="' + cIdx + '"]');
+    if (tr) {
+      tr.style.display = visible ? "" : "none";
+      tr.classList.toggle("match-row", visible && !!q);
+    }
+
+    card.classList.remove("has-search");
+    var nodeEls = card.querySelectorAll(".node-box");
+    nodeEls.forEach(function(el) {
+      el.classList.remove("match-hit", "match-linked");
+    });
+    var fbar = document.getElementById("fbar-" + cIdx);
+    if (fbar) { fbar.classList.remove("show"); fbar.innerHTML = ""; }
+
+    var hitNums = {};
+    if (visible && SELECTED_NODE && SELECTED_NODE.cIdx === cIdx) {
+      hitNums[SELECTED_NODE.num] = true;
+    } else if (visible && q) {
+      c.stages.forEach(function(st) {
+        st.forEach(function(nd) {
+          var num = String(nd.num || "").toLowerCase();
+          var kad = String(nd.kad || "").toLowerCase();
+          var owner = String(nd.owner || "").toLowerCase();
+          if (num.indexOf(q) !== -1 || kad.indexOf(q) !== -1 || owner.indexOf(q) !== -1) {
+            hitNums[nd.num] = true;
+          }
+        });
+      });
+      if (Object.keys(hitNums).length === 0) {
+        c.stages.forEach(function(st) {
+          st.forEach(function(nd) {
+            var stTxt = String(nd.status || "").toLowerCase();
+            if (stTxt.indexOf(q) !== -1) hitNums[nd.num] = true;
+          });
+        });
+      }
+      if (Object.keys(hitNums).length === 0) {
+        nodeEls.forEach(function(el) {
+          if (el.textContent.toLowerCase().indexOf(q) !== -1) {
+            hitNums[el.getAttribute("data-node")] = true;
+          }
+        });
+      }
+    }
+
+    if (visible && Object.keys(hitNums).length > 0) {
+      var linkedNums = {};
+      (c.edges || []).forEach(function(edge) {
+        if (hitNums[edge[0]] && !hitNums[edge[1]]) linkedNums[edge[1]] = true;
+        if (hitNums[edge[1]] && !hitNums[edge[0]]) linkedNums[edge[0]] = true;
+      });
+      card.classList.add("has-search");
+      nodeEls.forEach(function(el) {
+        var n = el.getAttribute("data-node");
+        if (hitNums[n]) el.classList.add("match-hit");
+        else if (linkedNums[n]) el.classList.add("match-linked");
+      });
+      if (fbar) {
+        var summaryHtml = buildFocusSummary(c, hitNums);
+        if (summaryHtml) {
+          fbar.innerHTML = '<span>' + summaryHtml + '</span><button type="button" class="focus-clear" onclick="clearSelection()">Сбросить</button>';
+          fbar.classList.add("show");
+        }
+      }
+    }
+  });
+
+  zoomSheet();
+  drawAllWires();
+}
+
+function roleBadgeClass(role) {
+  if (role === "sold") return "ok";
+  if (role === "unpaid") return "warn";
+  if (role === "unsold") return "mark";
+  if (role === "mid" || role === "ext-src" || role === "ext-dst") return "info";
+  return "dim";
+}
+
+function buildNodeFlowHtml(c, nd) {
+  var edges = c.edges || [];
+  var outs = edges.filter(function(e) { return e[0] === nd.num && e[2] > 0; });
+  var ins = edges.filter(function(e) { return e[1] === nd.num && e[2] > 0; });
+  if (outs.length) {
+    var parts = outs.map(function(e) {
+      var p = nd.area > 0 ? Math.round(e[2] / nd.area * 100) : 0;
+      return '<b>' + esc(e[1]) + '</b>: ' + fmtInt(e[2]) + ' м²' + (p >= 1 ? ' (' + p + '%)' : '');
+    }).join(' · ');
+    return '<div class="node-flow">Площадь → ' + parts + '</div>';
+  }
+  if (ins.length) {
+    var partsIn = ins.map(function(e) {
+      var p = nd.area > 0 ? Math.round(e[2] / nd.area * 100) : 0;
+      return '<b>' + esc(e[0]) + '</b>: ' + fmtInt(e[2]) + ' м²' + (p >= 1 ? ' (' + p + '%)' : '');
+    }).join(' · ');
+    return '<div class="node-flow">Из исходных ← ' + partsIn + '</div>';
+  }
+  return '';
+}
+
+function renderChains(list) {
+  var srcSet = {}, dstSet = {}, totalArea = 0;
+  list.forEach(function(c) {
+    c.stages.forEach(function(st, sIdx) {
+      st.forEach(function(nd) {
+        if (sIdx === 0 || nd.role === "src" || nd.role === "ext-src" || nd.role === "mid") {
+          srcSet[nd.num] = true;
+          if (sIdx === 0) totalArea += (nd.area || 0);
+        }
+        if (sIdx > 0 && nd.role !== "src" && nd.role !== "ext-src") {
+          dstSet[nd.num] = true;
+        }
+      });
+    });
+  });
+
+  document.getElementById("kpiChains").textContent = list.length + " шт.";
+  document.getElementById("kpiSrc").textContent = Object.keys(srcSet).length + " уч.";
+  document.getElementById("kpiDst").textContent = Object.keys(dstSet).length + " уч.";
+  document.getElementById("kpiArea").textContent = fmtInt(totalArea) + " м²";
+  document.getElementById("kpiAreaSub").textContent = "Площадь исходных (" + fmtHa(totalArea) + " га)";
+
+  var container = document.getElementById("chainsContainer");
+  var tblBody = document.getElementById("summaryTableBody");
+  var cardsHtml = "";
+  var rowsHtml = "";
+
+  list.forEach(function(c, cIdx) {
+    var stageColsHtml = c.stages.map(function(st, sIdx) {
+      var lbl = (sIdx === 0) ? "Исходные" : (sIdx === c.stages.length - 1 ? "Итоговые" : "Этап " + (sIdx + 1));
+      var nodesHtml = st.map(function(nd) {
+        var areaTxt = nd.area > 0 ? (fmtInt(nd.area) + " м²") : "пл. не указ.";
+        var kadShort = nd.kad ? nd.kad.replace(/^\d+:\d+:\d+:/, "...:") : "—";
+        var flowHtml = buildNodeFlowHtml(c, nd);
+        return '<div class="node-box role-' + esc(nd.role) + '" data-chain="' + cIdx + '" data-node="' + esc(nd.num) + '" onclick="selectNode(' + cIdx + ',\'' + esc(nd.num) + '\')">' +
+          '<div class="node-top">' +
+            '<span class="node-num">' + esc(nd.num) + '</span>' +
+            '<span class="node-pct">' + esc(nd.pct || "100%") + '</span>' +
+          '</div>' +
+          '<div class="node-sub">' +
+            '<span class="mono">' + esc(kadShort) + '</span>' +
+            '<span><b>' + areaTxt + '</b></span>' +
+          '</div>' +
+          '<div class="node-foot">' +
+            '<span class="badge ' + roleBadgeClass(nd.role) + '">' + esc(nd.status) + '</span>' +
+            '<span class="node-owner" title="' + esc(nd.owner) + '">' + esc(nd.owner) + '</span>' +
+          '</div>' +
+          flowHtml +
+        '</div>';
+      }).join("");
+      return '<div class="stage-col"><div class="stage-lbl">' + lbl + '</div>' + nodesHtml + '</div>';
+    }).join("");
+
+    var stagesCls = c.stages.length > 2 ? "stages-row many-stages" : "stages-row";
+    cardsHtml += '<div class="chain-card" data-kind="' + esc(c.kind) + '" id="chain-' + cIdx + '">' +
+      '<div class="chain-head">' +
+        '<div class="chain-title"><span class="chain-id">' + esc(c.id) + '</span> ' + esc(c.title) + '</div>' +
+        '<div class="chain-meta"><span class="badge info">' + esc(c.kindLabel) + '</span><span>' + esc(c.village) + '</span><span>· ' + esc(c.date) + '</span></div>' +
+      '</div>' +
+      '<div class="focus-bar" id="fbar-' + cIdx + '"></div>' +
+      '<div class="graph-box" id="gbox-' + cIdx + '">' +
+        '<svg class="flow-wires" id="svg-' + cIdx + '"></svg>' +
+        '<div class="' + stagesCls + '">' + stageColsHtml + '</div>' +
+      '</div>' +
+      (c.note ? '<div class="chain-note">' + esc(c.note) + '</div>' : '') +
+    '</div>';
+
+    var srcDesc = c.stages[0].map(function(n) { return n.num + (n.area ? " (" + fmtInt(n.area) + " м²)" : ""); }).join(", ");
+    var lastStage = c.stages[c.stages.length - 1];
+    var dstDesc = lastStage.map(function(n) { return n.num + " [" + n.pct + "]" + (n.area ? " (" + fmtInt(n.area) + " м²)" : ""); }).join(", ");
+    var stDesc = lastStage.map(function(n) { return n.status + " — " + n.owner; }).join("; ");
+    rowsHtml += '<tr data-chain="' + cIdx + '">' +
+      '<td class="mono"><b>' + esc(c.id) + '</b></td>' +
+      '<td><span class="badge info">' + esc(c.kindLabel) + '</span></td>' +
+      '<td>' + esc(srcDesc) + '</td>' +
+      '<td><b>' + esc(dstDesc) + '</b></td>' +
+      '<td style="font-size:7.1pt;color:var(--dim)">' + esc(stDesc) + '</td>' +
+    '</tr>';
+  });
+
+  container.innerHTML = cardsHtml || '<div class="empty-box">Нет цепочек реорганизации</div>';
+  tblBody.innerHTML = rowsHtml || '<tr><td colspan="5" class="empty-msg">Нет записей</td></tr>';
+  document.getElementById("tblMeta").textContent = list.length + " цепочек · развернуть / свернуть";
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(drawAllWires);
+}
+
+function drawAllWires() {
+  CHAINS.forEach(function(c, cIdx) {
+    var card = document.getElementById("chain-" + cIdx);
+    var box = document.getElementById("gbox-" + cIdx);
+    var svg = document.getElementById("svg-" + cIdx);
+    if (!card || !box || !svg || card.style.display === "none") return;
+
+    var boxRect = box.getBoundingClientRect();
+    var scale = boxRect.width / (box.offsetWidth || boxRect.width || 1);
+    if (!scale || scale <= 0) scale = 1;
+
+    var hasSearch = card.classList.contains("has-search");
+    var dense = (c.edges || []).length > 15;
+    var mainEdgeByFrom = {};
+    if (dense) {
+      (c.edges || []).forEach(function(e) {
+        var cur = mainEdgeByFrom[e[0]];
+        if (!cur || (e[2] || 0) > (cur[2] || 0)) mainEdgeByFrom[e[0]] = e;
+      });
+    }
+
+    var defs = '<defs>' +
+      '<marker id="arr-' + cIdx + '" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">' +
+        '<path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--wire)"/>' +
+      '</marker>' +
+      '<marker id="arr-hl-' + cIdx + '" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">' +
+        '<path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="var(--hl-wire)"/>' +
+      '</marker>' +
+    '</defs>';
+    var normalPaths = "";
+    var hlPaths = "";
+    var hlLabels = "";
+    var usedLabelYs = [];
+
+    (c.edges || []).forEach(function(edge) {
+      var fromEl = box.querySelector('[data-node="' + edge[0] + '"]');
+      var toEl = box.querySelector('[data-node="' + edge[1] + '"]');
+      if (!fromEl || !toEl) return;
+
+      var isHl = hasSearch && (fromEl.classList.contains("match-hit") || toEl.classList.contains("match-hit"));
+      if (dense && !isHl) {
+        var mainE = mainEdgeByFrom[edge[0]];
+        if (mainE !== edge) return;
+      }
+
+      var r1 = fromEl.getBoundingClientRect();
+      var r2 = toEl.getBoundingClientRect();
+
+      var x1 = (r1.right - boxRect.left) / scale;
+      var y1 = (r1.top + r1.height / 2 - boxRect.top) / scale;
+      var x2 = (r2.left - boxRect.left) / scale - 2;
+      var y2 = (r2.top + r2.height / 2 - boxRect.top) / scale;
+
+      var dx = Math.max(18, (x2 - x1) * 0.48);
+      var d = "M " + x1.toFixed(1) + " " + y1.toFixed(1) +
+              " C " + (x1 + dx).toFixed(1) + " " + y1.toFixed(1) +
+              ", " + (x2 - dx).toFixed(1) + " " + y2.toFixed(1) +
+              ", " + x2.toFixed(1) + " " + y2.toFixed(1);
+
+      if (isHl) {
+        hlPaths += '<path d="' + d + '" fill="none" stroke="var(--hl-wire)" stroke-width="2.6" marker-end="url(#arr-hl-' + cIdx + ')"/>';
+        if (edge[2] > 0) {
+          var mx = (x1 + x2) / 2;
+          var my = (y1 + y2) / 2;
+          for (var u = 0; u < usedLabelYs.length; u++) {
+            if (Math.abs(usedLabelYs[u] - my) < 16) my = usedLabelYs[u] + 16;
+          }
+          usedLabelYs.push(my);
+          var lblTxt = fmtInt(edge[2]) + " м²";
+          var lw = Math.max(34, lblTxt.length * 5.2 + 8);
+          hlLabels += '<g>' +
+            '<rect x="' + (mx - lw / 2).toFixed(1) + '" y="' + (my - 7.5).toFixed(1) + '" width="' + lw.toFixed(1) + '" height="15" rx="3" fill="var(--hl-bg)" stroke="var(--hl-wire)" stroke-width="1.2"/>' +
+            '<text x="' + mx.toFixed(1) + '" y="' + (my + 3).toFixed(1) + '" text-anchor="middle" font-size="8.2" font-weight="700" font-family="ui-monospace,Consolas,monospace" fill="var(--hl-ink)">' + lblTxt + '</text>' +
+          '</g>';
+        }
+      } else {
+        var op = hasSearch ? ' stroke-opacity="0.22"' : (dense ? ' stroke-opacity="0.38"' : '');
+        normalPaths += '<path d="' + d + '" fill="none" stroke="var(--wire)" stroke-width="1.5"' + op + ' marker-end="url(#arr-' + cIdx + ')"/>';
+      }
+    });
+
+    svg.innerHTML = defs + normalPaths + hlPaths + hlLabels;
+  });
+}
+
+function extract4(s) {
+  var m = String(s || "").match(/:(\d{4})\b/);
+  if (m) return m[1];
+  var m2 = String(s || "").match(/\b(\d{4})\b/);
+  return m2 ? m2[1] : String(s || "").trim();
+}
+
+function extractAll4(s) {
+  var out = [], seen = {};
+  var str = String(s || "");
+  var m1 = str.match(/:\d{4}\b/g);
+  if (m1) m1.forEach(function(x) { var d = x.slice(1); if (!seen[d]) { seen[d] = true; out.push(d); } });
+  var m2 = str.match(/\b\d{4}\b/g);
+  if (m2) m2.forEach(function(d) {
+    if (!seen[d] && !/^20[1-3]\d$/.test(d) && str.indexOf(":" + d + ":") === -1 && str.indexOf(d + ":") === -1) {
+      seen[d] = true; out.push(d);
+    }
+  });
+  return out;
+}
+
+function kadPrefix(kad) {
+  var m = String(kad || "").match(/^(\d+:\d+:\d+):/);
+  return m ? m[1] : "";
+}
+
+function findTabByPrefix(tabs, exactName, prefix) {
+  if (tabs[exactName]) return tabs[exactName];
+  var keys = Object.keys(tabs);
+  for (var i = 0; i < keys.length; i++) {
+    if (keys[i].indexOf(prefix) === 0) return tabs[keys[i]];
+  }
+  return null;
+}
+
+function buildGeomOverlayChain(liveNodes) {
+  var g = GEOM_OVERLAY;
+  if (!g || !g.src || !g.dst) return null;
+  var totalSrc = g.src.reduce(function(a, n) { return a + (n.area || 0); }, 0);
+  var totalDst = g.dst.reduce(function(a, n) { return a + (n.area || 0); }, 0);
+  var ourSrcCnt = 0, extSrcCnt = 0, ourDstCnt = 0, extDstCnt = 0;
+  var ourSrcArea = 0, ourDstArea = 0;
+
+  var stage0 = g.src.map(function(sn) {
+    var lv = liveNodes[sn.num];
+    var area = (lv && lv.area > 0) ? lv.area : sn.area;
+    var pct = totalSrc > 0 ? (area * 100 / totalSrc).toFixed(1).replace(".", ",") + "%" : "—";
+    if (sn.ext) {
+      extSrcCnt++;
+      return {
+        num: sn.num, kad: sn.kad, area: area, pct: pct,
+        role: "ext-src",
+        status: "Смежный ЗУ (снят)",
+        owner: (lv && lv.owner) ? lv.owner : "Смежный правообладатель"
+      };
+    }
+    ourSrcCnt++;
+    ourSrcArea += area;
+    return {
+      num: sn.num,
+      kad: (lv && lv.kad) ? lv.kad : sn.kad,
+      area: area,
+      pct: pct,
+      role: "src",
+      status: (lv && lv.status) ? lv.status : "Реорганизован",
+      owner: (lv && lv.owner) ? lv.owner : "—"
+    };
+  });
+
+  var stage1 = g.dst.map(function(dn) {
+    var lv = liveNodes[dn.num];
+    var area = (lv && lv.area > 0) ? lv.area : dn.area;
+    var pct = totalDst > 0 ? (area * 100 / totalDst).toFixed(1).replace(".", ",") + "%" : "—";
+    if (dn.ext) {
+      extDstCnt++;
+      return {
+        num: dn.num, kad: dn.kad, area: area, pct: pct,
+        role: "ext-dst",
+        status: dn.road ? "Проезд / доступ" : "Смежный ЗУ",
+        owner: (lv && lv.owner) ? lv.owner : "Смежный правообладатель"
+      };
+    }
+    ourDstCnt++;
+    ourDstArea += area;
+    var role = lv ? lv.role : "unsold";
+    if (role === "src") role = "unsold";
+    return {
+      num: dn.num,
+      kad: (lv && lv.kad) ? lv.kad : dn.kad,
+      area: area,
+      pct: pct,
+      role: role,
+      status: (lv && lv.status) ? lv.status : "Не продан",
+      owner: (lv && lv.owner) ? lv.owner : "—"
+    };
+  });
+
+  var diffArea = ourDstArea - ourSrcArea;
+  var diffStr = (diffArea >= 0 ? "+" : "") + fmtInt(diffArea);
+
+  return {
+    id: g.id,
+    title: "Массовое перераспределение " + g.src.length + " ЗУ (" + fmtInt(totalSrc) + " м² → " + fmtInt(totalDst) + " м²)",
+    kind: "redist",
+    kindLabel: "Массовое перераспределение (" + g.src.length + " → " + g.dst.length + ", баланс 0 м²)",
+    village: g.village || "—",
+    date: g.date,
+    note: "Соглашение о перераспределении " + g.src.length + " ЗУ (ЕГРН " + g.date + ", баланс " + fmtInt(totalSrc) + " м² → " + fmtInt(totalDst) + " м², расхождение 0 м²). В контуре " + ourSrcCnt + " наших исходных (" + fmtInt(ourSrcArea) + " м²) → " + ourDstCnt + " новых (" + fmtInt(ourDstArea) + " м², " + diffStr + " м²) и " + extSrcCnt + " смежных исходных → " + extDstCnt + " смежных/проездов. Стрелки и доли площади рассчитаны по координатам выписок ЕГРН; статусы и собственники загружены в реальном времени из таблицы. Нажмите на любой участок или введите номер в поиск.",
+    stages: [stage0, stage1],
+    edges: g.edges,
+    preserveGeometry: true
+  };
+}
+
+function buildChainsFromLiveRows(rows) {
+  if (!rows || rows.length < 2) return null;
+  var hdr = rows[0].map(function(h) { return String(h || "").trim().toLowerCase(); });
+  function idx(keys) {
+    for (var i = 0; i < keys.length; i++) {
+      for (var j = 0; j < hdr.length; j++) {
+        if (hdr[j].indexOf(keys[i]) !== -1) return j;
+      }
+    }
+    return -1;
+  }
+  var iUch = idx(["номер участка"]);
+  var iSrc = idx(["исходные"]);
+  var iKad = idx(["кадастровый"]);
+  var iPos = idx(["поселок", "посёлок"]);
+  var iSt = idx(["статус продажи"]);
+  var iArea = idx(["площадь"]);
+  var iOwn = idx(["собственник"]);
+  var iBuy = idx(["покупатель"]);
+  var iForm = idx(["образование"]);
+  var iNote = idx(["примечание"]);
+  if (iUch < 0 || iSt < 0) return null;
+
+  var nodes = {};
+  var rawRows = [];
+  var srcChildCount = {};
+
+  for (var r = 1; r < rows.length; r++) {
+    var row = rows[r];
+    if (!row || !row.length) continue;
+    var u = extract4(row[iUch]);
+    if (!u || u.toUpperCase().indexOf("ИТОГО") === 0) continue;
+    var st = String(row[iSt] || "").trim();
+    var stl = st.toLowerCase();
+    var area = iArea >= 0 ? parseNum(row[iArea]) : 0;
+    var kad = iKad >= 0 ? String(row[iKad] || "").trim() : "";
+    var pos = iPos >= 0 ? String(row[iPos] || "").trim() : "";
+    var own = iOwn >= 0 ? String(row[iOwn] || "").trim() : "";
+    var buy = iBuy >= 0 ? String(row[iBuy] || "").trim() : "";
+    var srcStr = iSrc >= 0 ? String(row[iSrc] || "").trim() : "";
+    var formStr = iForm >= 0 ? String(row[iForm] || "").trim() : "";
+    var noteStr = iNote >= 0 ? String(row[iNote] || "").trim() : "";
+
+    var role = "unsold";
+    if (stl.indexOf("реорганизован") !== -1 || stl.indexOf("архив") !== -1) role = "src";
+    else if (stl.indexOf("ожидается оплата") !== -1) role = "unpaid";
+    else if (stl.indexOf("не продан") !== -1) role = "unsold";
+    else if (stl.indexOf("продан") !== -1) role = "sold";
+
+    nodes[u] = {
+      num: u, kad: kad, kp: kadPrefix(kad), pos: pos, area: area, pct: "100%", role: role,
+      status: st || "Не продан", owner: buy || own || "—", note: noteStr
+    };
+
+    var parents = extractAll4(srcStr);
+    if (!parents.length && formStr.toLowerCase().indexOf("массив") === -1) {
+      parents = extractAll4(formStr);
+    }
+    parents.forEach(function(p) {
+      if (p !== u) srcChildCount[p] = (srcChildCount[p] || 0) + 1;
+    });
+    rawRows.push({ u: u, st: st, stl: stl, kp: kadPrefix(kad), parents: parents });
+  }
+
+  var edges = [];
+  var edgeSeen = {};
+  function addEdge(u, v) {
+    if (!u || !v || u === v) return;
+    var k = u + "->" + v;
+    if (!edgeSeen[k]) { edgeSeen[k] = true; edges.push([u, v]); }
+  }
+
+  rawRows.forEach(function(item) {
+    var u = item.u;
+    if (item.stl.indexOf("реорганизован") !== -1) {
+      var targets = extractAll4(item.st);
+      targets.forEach(function(t) { addEdge(u, t); });
+    }
+    item.parents.forEach(function(p) {
+      var pNode = nodes[p];
+      // Отсекаем первичное межевание большого массива (например, 57 участков из 1958 в другом КК)
+      if ((srcChildCount[p] || 0) >= 15 && (!pNode || pNode.role !== "src")) return;
+      if (pNode && item.kp && pNode.kp && item.kp !== pNode.kp && pNode.role !== "src") return;
+      addEdge(p, u);
+    });
+  });
+
+  if (!edges.length) return null;
+
+  var geomChain = buildGeomOverlayChain(nodes);
+  var geomNums = {};
+  if (geomChain) {
+    geomChain.stages.forEach(function(st) { st.forEach(function(nd) { geomNums[nd.num] = true; }); });
+  }
+
+  var adj = {};
+  edges.forEach(function(e) {
+    if (!adj[e[0]]) adj[e[0]] = [];
+    if (!adj[e[1]]) adj[e[1]] = [];
+    adj[e[0]].push(e[1]);
+    adj[e[1]].push(e[0]);
+  });
+
+  var visited = {}, built = [], seq = 1;
+  Object.keys(adj).sort().forEach(function(start) {
+    if (visited[start]) return;
+    var comp = [], q = [start];
+    visited[start] = true;
+    while (q.length) {
+      var cur = q.shift();
+      comp.push(cur);
+      (adj[cur] || []).forEach(function(nxt) {
+        if (!visited[nxt]) { visited[nxt] = true; q.push(nxt); }
+      });
+    }
+    if (geomChain && comp.some(function(x) { return geomNums[x]; })) return;
+
+    var compSet = {};
+    comp.forEach(function(x) { compSet[x] = true; });
+    var rawCompEdges = edges.filter(function(e) { return compSet[e[0]] && compSet[e[1]]; });
+    var dirMap = {};
+    rawCompEdges.forEach(function(e) { dirMap[e[0] + "->" + e[1]] = true; });
+    var cEdges = rawCompEdges.filter(function(e) {
+      if (dirMap[e[1] + "->" + e[0]]) {
+        return parseInt(e[0], 10) < parseInt(e[1], 10);
+      }
+      return true;
+    });
+    var inDeg = {}, outDeg = {};
+    comp.forEach(function(x) { inDeg[x] = 0; outDeg[x] = 0; });
+    cEdges.forEach(function(e) { outDeg[e[0]]++; inDeg[e[1]]++; });
+
+    var lvl = {};
+    comp.forEach(function(x) { lvl[x] = 0; });
+    var capLvl = Math.max(1, comp.length - 1);
+    for (var pass = 0; pass < comp.length; pass++) {
+      var changed = false;
+      cEdges.forEach(function(e) {
+        if (lvl[e[1]] <= lvl[e[0]] && lvl[e[0]] < capLvl) {
+          lvl[e[1]] = lvl[e[0]] + 1;
+          changed = true;
+        }
+      });
+      if (!changed) break;
+    }
+    var maxLvl = 0;
+    comp.forEach(function(x) { if (lvl[x] > maxLvl) maxLvl = lvl[x]; });
+    var stages = [];
+    for (var s = 0; s <= maxLvl; s++) stages.push([]);
+    comp.sort().forEach(function(x) {
+      var base = nodes[x];
+      var nd = base ? {
+        num: base.num, kad: base.kad, area: base.area, pct: "100%", role: base.role,
+        status: base.status, owner: base.owner, note: base.note
+      } : { num: x, kad: "", area: 0, pct: "100%", role: "src", status: "Исходный", owner: "—", note: "" };
+      if (inDeg[x] > 0 && outDeg[x] > 0) nd.role = "mid";
+      stages[lvl[x]].push(nd);
+    });
+    stages = stages.filter(function(stArr) { return stArr.length > 0; });
+    maxLvl = stages.length - 1;
+    stages.forEach(function(stArr) {
+      var sumA = stArr.reduce(function(acc, n) { return acc + (n.area || 0); }, 0);
+      stArr.forEach(function(n) {
+        if (stArr.length === 1) n.pct = "100%";
+        else if (sumA > 0 && n.area > 0) n.pct = (n.area * 100 / sumA).toFixed(1).replace(".", ",") + "%";
+        else n.pct = (100 / stArr.length).toFixed(1).replace(".", ",") + "%";
+      });
+    });
+
+    var srcN = stages[0].length, dstN = stages[stages.length - 1].length;
+    var kind = "redist", kindLabel = "Перераспределение (" + srcN + " → " + dstN + ")";
+    if (maxLvl > 1) { kind = "multi"; kindLabel = "Многоступенчатая (" + (maxLvl + 1) + " этапа)"; }
+    else if (srcN === 1 && dstN === 1) { kind = "rename"; kindLabel = "Смена КН (1 → 1)"; }
+    else if (srcN === 1 && dstN > 1) { kind = "split"; kindLabel = "Раздел (1 → " + dstN + ")"; }
+    else if (srcN > 1 && dstN === 1) { kind = "merge"; kindLabel = "Объединение (" + srcN + " → 1)"; }
+
+    var village = "—";
+    for (var ci = 0; ci < comp.length; ci++) {
+      if (nodes[comp[ci]] && nodes[comp[ci]].pos) { village = nodes[comp[ci]].pos; break; }
+    }
+
+    var title = stages[0].map(function(n) { return n.num; }).join(" + ") + " → " + stages[stages.length - 1].map(function(n) { return n.num; }).join(" + ");
+    var notes = comp.map(function(x) { return nodes[x] && nodes[x].note ? (x + ": " + nodes[x].note) : ""; }).filter(Boolean);
+
+    built.push({
+      id: "C-" + String(seq++).padStart(2, "0"),
+      title: title,
+      kind: kind,
+      kindLabel: kindLabel,
+      village: village,
+      date: "из таблицы",
+      note: notes.join(" | "),
+      stages: stages,
+      edges: cEdges
+    });
+  });
+
+  // Сортируем: сначала массовое перераспределение с геометрией ЕГРН, затем многоступенчатые и остальные
+  var kindOrder = { multi: 1, redist: 2, split: 3, merge: 4, rename: 5 };
+  built.sort(function(a, b) {
+    var oa = kindOrder[a.kind] || 9, ob = kindOrder[b.kind] || 9;
+    if (oa !== ob) return oa - ob;
+    return b.edges.length - a.edges.length;
+  });
+
+  if (geomChain) built.unshift(geomChain);
+  for (var i = 0; i < built.length; i++) {
+    built[i].id = "C-" + String(i + 1).padStart(2, "0");
+  }
+  return built.length ? built : null;
+}
+
+function onGatewaySuccess(resp) {
+  GEOM_OVERLAY = (resp && resp.geomOverlay) ? resp.geomOverlay : null;
+  var tabs = resp.tabs || {};
+  var mainRows = findTabByPrefix(tabs, "Реестр участков (все 951)", "Реестр участков") || tabs[Object.keys(tabs)[0]] || [];
+  if (mainRows.length < 5) {
+    setStatus("err", "Ошибка: недостаточно строк в реестре участков");
+    return;
+  }
+  var built = buildChainsFromLiveRows(mainRows);
+  if (!built || !built.length) {
+    setStatus("err", "Ошибка: не найдены цепочки реорганизации в таблице");
+    return;
+  }
+  CHAINS = built;
+  SELECTED_NODE = null;
+  renderChains(CHAINS);
+  applyFilters();
+
+  var syncNow = formatMskNow() || resp.updatedAt || "";
+  document.getElementById("metaDate").textContent = "Актуально: " + syncNow + " МСК";
+  document.getElementById("footDate").textContent = "Синхронизировано: " + syncNow + " МСК";
+  setStatus("ok", "Обновлено из таблицы · " + syncNow + " МСК");
+  zoomSheet();
+  setTimeout(drawAllWires, 60);
+}
+
+function loadFromGateway(forcePrompt, overrideReportKey) {
+  var pass = "";
+  try { pass = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+
+  if (!pass || forcePrompt) {
+    var entered = window.prompt("Введите пароль доступа к отчёту «" + REPORT_TITLE + "»:", pass);
+    if (entered === null) return;
+    pass = entered.trim();
+    if (!pass) {
+      setStatus("err", "Пароль не введён");
+      return;
+    }
+  }
+
+  var activeKey = overrideReportKey || REPORT_KEY;
+  var btn = document.getElementById("btnRefresh");
+  btn.disabled = true;
+  btn.classList.add("busy");
+  setStatus("loading", "Загрузка данных из закрытой таблицы (до 35 сек)...");
+
+  var finished = false;
+  var scriptEl = null;
+  var cbName = "";
+  var abortCtrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+
+  var timer = setTimeout(function() {
+    finishWithError("Таймаут (35 сек). Откройте файл в браузере или проверьте сеть.");
+  }, 35000);
+
+  function cleanup() {
+    clearTimeout(timer);
+    if (abortCtrl) { try { abortCtrl.abort(); } catch (e) {} }
+    if (scriptEl && scriptEl.parentNode) scriptEl.parentNode.removeChild(scriptEl);
+    if (cbName) {
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+    }
+  }
+
+  function finishWithError(msg) {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    btn.disabled = false;
+    btn.classList.remove("busy");
+    setStatus("err", msg);
+  }
+
+  function handlePayload(resp) {
+    if (finished) return;
+    finished = true;
+    cleanup();
+    btn.disabled = false;
+    btn.classList.remove("busy");
+
+    if (!resp || typeof resp !== "object") {
+      setStatus("err", "Некорректный ответ сервера");
+      return;
+    }
+    if (resp.status === "wipe") {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      wipeScreen("Экран очищен по паролю безопасности");
+      return;
+    }
+    if (resp.status === "auth_error") {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
+      setStatus("err", resp.message || "Неверный пароль");
+      return;
+    }
+    if (resp.status !== "ok") {
+      var errMsg = String(resp.message || "");
+      if (activeKey === REPORT_KEY && FALLBACK_REPORT_KEY && errMsg.indexOf("Неизвестный отчёт") !== -1) {
+        try { sessionStorage.setItem(SESSION_KEY, pass); } catch (e) {}
+        loadFromGateway(false, FALLBACK_REPORT_KEY);
+        return;
+      }
+      setStatus("err", errMsg || "Ошибка чтения таблицы");
+      return;
+    }
+
+    try { sessionStorage.setItem(SESSION_KEY, pass); } catch (e) {}
+    onGatewaySuccess(resp);
+  }
+
+  var baseUrl = SCRIPT_URL +
+    "?report=" + encodeURIComponent(activeKey) +
+    "&pass=" + encodeURIComponent(pass) +
+    "&_t=" + Date.now();
+
+  function loadViaJsonp() {
+    if (finished) return;
+    cbName = "__jsonpCb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+    window[cbName] = function(resp) { handlePayload(resp); };
+    scriptEl = document.createElement("script");
+    scriptEl.onerror = function() {
+      finishWithError("Не удалось загрузить данные со шлюза (проверьте сеть или VPN).");
+    };
+    scriptEl.src = baseUrl + "&callback=" + encodeURIComponent(cbName);
+    document.head.appendChild(scriptEl);
+  }
+
+  var isLocalFile = (typeof location !== "undefined") &&
+    (location.protocol === "file:" || location.protocol === "content:");
+
+  if (typeof fetch === "function" && !isLocalFile) {
+    var fetchOpts = {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      redirect: "follow",
+      cache: "no-store"
+    };
+    if (abortCtrl) fetchOpts.signal = abortCtrl.signal;
+    fetch(baseUrl, fetchOpts)
+      .then(function(r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function(data) { handlePayload(data); })
+      .catch(function() {
+        if (!finished) loadViaJsonp();
+      });
+  } else {
+    loadViaJsonp();
+  }
+}
+
+document.getElementById("btnRefresh").addEventListener("click", function() {
+  loadFromGateway(true);
+});
+
+window.addEventListener("resize", function() {
+  zoomSheet();
+  drawAllWires();
+});
+
+window.addEventListener("load", function() {
+  zoomSheet();
+  var saved = "";
+  try { saved = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+  if (saved) loadFromGateway(false);
+});
+</script>
+</body>
+</html>
