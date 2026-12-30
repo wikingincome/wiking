@@ -52,6 +52,7 @@ h1{font-family:var(--f-display);font-weight:700;font-size:18pt;line-height:1.1;m
 .tot+.tot{border-left:1px solid var(--rule);padding-left:16px}
 .tot .lbl{font-size:8.5pt;color:var(--muted)}
 .tot .val{font-family:var(--f-display);font-size:16pt;font-weight:600;font-variant-numeric:tabular-nums lining-nums;margin-top:2px}
+.tot .val.warn{color:var(--warn)}
 .tot .sub{font-size:8.5pt;color:var(--muted)}
 h2{font-family:var(--f-display);font-weight:600;font-size:11.5pt;margin:12px 0 4px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 h2 small{font-family:var(--f-body);font-weight:400;font-size:8.5pt;color:var(--muted)}
@@ -65,16 +66,27 @@ th.n,td.n{text-align:right;font-variant-numeric:tabular-nums lining-nums}
 td.d{color:var(--muted);font-variant-numeric:tabular-nums lining-nums}
 td.op span.note{color:var(--muted);font-size:8pt}
 td.op span.tag{display:inline-block;font-size:7.5pt;font-weight:600;color:var(--warn);border:1px solid var(--warn);border-radius:3px;padding:0 4px;margin-right:4px}
+td.op span.tag.debt{color:var(--accent);border-color:var(--accent)}
 td.plus{color:var(--plus);font-weight:500}
 td.minus{color:var(--minus)}
 tr.sum td{border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);font-weight:600;background:var(--soft)}
 td.empty-msg{text-align:center;color:var(--muted);padding:16px 8px;font-style:italic}
+td.empty-msg.clickable{cursor:pointer}
+td.empty-msg.clickable:hover{background:var(--soft);color:var(--ink)}
 .notes{margin-top:10px;padding:8px 10px;background:var(--soft);border-left:2.5px solid var(--accent);font-size:8.5pt;display:none}
 .notes h3{font-family:var(--f-display);font-size:9.5pt;margin:0 0 4px;font-weight:600}
 .notes ul{margin:0;padding-left:16px}
 .notes li{margin:2px 0}
 footer{margin-top:12px;padding-top:6px;border-top:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:7.5pt;color:var(--muted)}
 footer a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.48);display:none;align-items:center;justify-content:center;padding:16px;z-index:9999}
+.modal-backdrop.open{display:flex}
+.modal-box{background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:8px;max-width:360px;width:100%;padding:18px 20px;box-sizing:border-box;box-shadow:0 12px 32px rgba(0,0,0,.28)}
+.modal-box h3{font-family:var(--f-display);font-size:12pt;margin:0 0 6px}
+.modal-box p{font-size:8.5pt;color:var(--muted);margin:0 0 12px}
+.modal-box input{width:100%;box-sizing:border-box;padding:9px 10px;font-size:11pt;font-family:var(--f-body);border:1px solid var(--rule);border-radius:5px;background:var(--paper);color:var(--ink);margin-bottom:12px}
+.modal-box input:focus{outline:2px solid var(--accent);border-color:var(--accent)}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px}
 @media print{
   :root, :root[data-theme="dark"]{
     --ground:#ffffff !important; --paper:#ffffff !important; --ink:#000000 !important;
@@ -83,7 +95,7 @@ footer a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
     --warn:#000000 !important; color-scheme:light !important;
   }
   body{background:#ffffff !important;color:#000000 !important;padding:0 !important}
-  .toolbar{display:none !important}
+  .toolbar,.modal-backdrop{display:none !important}
   .sheet{box-shadow:none !important;margin:0 !important;width:210mm !important;min-height:auto !important;zoom:1 !important;transform:none !important}
   @page{size:A4;margin:10mm 10mm 10mm 12mm}
 }
@@ -93,12 +105,24 @@ footer a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
 <div class="toolbar">
   <div class="tb-status" id="tbStatus">
     <span class="tb-dot" id="tbDot"></span>
-    <span id="syncText">Введите пароль для загрузки данных · отчёт собран 25.12.2026 12:35 МСК</span>
+    <span id="syncText">Введите пароль для загрузки данных · отчёт собран 30.12.2026 19:27 МСК</span>
   </div>
   <div class="tb-actions">
     <button type="button" class="btn" id="btnRefresh"><span class="spin">↻</span> Обновить из таблицы</button>
     <button type="button" class="btn sec" onclick="window.print()">Печать / PDF</button>
   </div>
+</div>
+
+<div class="modal-backdrop" id="passModal" role="dialog" aria-modal="true" aria-labelledby="passTitle">
+  <form class="modal-box" id="passForm">
+    <h3 id="passTitle">Доступ к отчёту «Трактор и Максим»</h3>
+    <p>Введите пароль для загрузки актуальных данных из закрытой таблицы.</p>
+    <input type="password" id="passInput" autocomplete="current-password" placeholder="Пароль доступа" required>
+    <div class="modal-actions">
+      <button type="button" class="btn sec" id="btnPassCancel">Отмена</button>
+      <button type="submit" class="btn" id="btnPassSubmit">Открыть</button>
+    </div>
+  </form>
 </div>
 
 <div class="page">
@@ -109,7 +133,7 @@ footer a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
         <h1>Трактор и Максим</h1>
       </div>
       <div class="meta" id="headerMeta">
-        <div>Собрано: <strong>25.12.2026 12:35 МСК</strong></div>
+        <div>Собрано: <strong>30.12.2026 19:27 МСК</strong></div>
         <div id="headerSub">Для просмотра нажмите «Обновить из таблицы»</div>
       </div>
     </header>
@@ -121,7 +145,7 @@ footer a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
         <div class="sub" id="kpiTractorSub">—</div>
       </div>
       <div class="tot">
-        <div class="lbl">Компания должна выдать Максиму</div>
+        <div class="lbl" id="kpiMaximLbl">Компания должна выдать Максиму</div>
         <div class="val" id="kpiMaximVal">—</div>
         <div class="sub" id="kpiMaximSub">—</div>
       </div>
@@ -135,7 +159,7 @@ footer a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
           <tr><th>Дата</th><th>Операция и примечание</th><th class="n">Изменение, ₽</th><th class="n">Остаток, ₽</th></tr>
         </thead>
         <tbody id="tblTractor">
-          <tr><td colspan="4" class="empty-msg">Нажмите «Обновить из таблицы» и введите пароль для загрузки данных</td></tr>
+          <tr><td colspan="4" class="empty-msg clickable" onclick="openPassModal()">Нажмите здесь или «Обновить из таблицы» и введите пароль для загрузки данных</td></tr>
         </tbody>
       </table>
     </div>
@@ -148,7 +172,7 @@ footer a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
           <tr><th>Дата</th><th>Операция и примечание</th><th class="n">Сумма, ₽</th></tr>
         </thead>
         <tbody id="tblMaxim">
-          <tr><td colspan="3" class="empty-msg">Нажмите «Обновить из таблицы» и введите пароль для загрузки данных</td></tr>
+          <tr><td colspan="3" class="empty-msg clickable" onclick="openPassModal()">Нажмите здесь или «Обновить из таблицы» и введите пароль для загрузки данных</td></tr>
         </tbody>
       </table>
     </div>
@@ -159,8 +183,8 @@ footer a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
     </div>
 
     <footer>
-      <div>Источник: <a href="https://docs.google.com/spreadsheets/d/1TYdSeq8dAxdYyxkigDP3KPnlFpykok0BrpXZ7Vt6yiQ/edit" target="_blank" rel="noopener">Google Таблица «Трактор и Максим»</a> (защищённый шлюз · таблица обновлена 25.12.2026 12:35 МСК)</div>
-      <div id="footerSync">Сборка: 25.12.2026 12:35 МСК</div>
+      <div>Источник: <a href="https://docs.google.com/spreadsheets/d/1TYdSeq8dAxdYyxkigDP3KPnlFpykok0BrpXZ7Vt6yiQ/edit" target="_blank" rel="noopener">Google Таблица «Трактор и Максим»</a> (защищённый шлюз · таблица обновлена 30.12.2026 19:05 МСК)</div>
+      <div id="footerSync">Сборка: 30.12.2026 19:27 МСК</div>
     </footer>
   </div>
 </div>
@@ -235,15 +259,35 @@ function fmtMoney(val, showPlus) {
   return absStr;
 }
 
+function openPassModal() {
+  var modal = document.getElementById("passModal");
+  var inp = document.getElementById("passInput");
+  if (!modal || !inp) return;
+  var saved = "";
+  try { saved = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+  inp.value = saved;
+  modal.classList.add("open");
+  setTimeout(function() { try { inp.focus(); inp.select(); } catch (e) {} }, 40);
+}
+
+function closePassModal() {
+  var modal = document.getElementById("passModal");
+  if (modal) modal.classList.remove("open");
+}
+
 function wipeScreen(msg) {
   try { sessionStorage.removeItem(SESSION_KEY); } catch (e) {}
   document.getElementById("kpiTractorVal").textContent = "—";
   document.getElementById("kpiTractorSub").textContent = "—";
-  document.getElementById("kpiMaximVal").textContent = "—";
+  var mLbl = document.getElementById("kpiMaximLbl");
+  if (mLbl) mLbl.textContent = "Компания должна выдать Максиму";
+  var mVal = document.getElementById("kpiMaximVal");
+  mVal.textContent = "—";
+  mVal.className = "val";
   document.getElementById("kpiMaximSub").textContent = "—";
   document.getElementById("headerMeta").innerHTML = "<div>Данные очищены</div><div>Для просмотра нажмите «Обновить из таблицы»</div>";
-  document.getElementById("tblTractor").innerHTML = '<tr><td colspan="4" class="empty-msg">Данные очищены. Введите пароль доступа для загрузки.</td></tr>';
-  document.getElementById("tblMaxim").innerHTML = '<tr><td colspan="3" class="empty-msg">Данные очищены. Введите пароль доступа для загрузки.</td></tr>';
+  document.getElementById("tblTractor").innerHTML = '<tr><td colspan="4" class="empty-msg clickable" onclick="openPassModal()">Данные очищены. Нажмите здесь и введите пароль доступа для загрузки.</td></tr>';
+  document.getElementById("tblMaxim").innerHTML = '<tr><td colspan="3" class="empty-msg clickable" onclick="openPassModal()">Данные очищены. Нажмите здесь и введите пароль доступа для загрузки.</td></tr>';
   document.getElementById("notesBox").style.display = "none";
   document.getElementById("notesList").innerHTML = "";
   document.getElementById("footerSync").textContent = "Синхронизация: очищено";
@@ -324,7 +368,18 @@ function renderReport(payload) {
   }
   var mDebt = kpi["Компания должна выдать Максиму"];
   if (mDebt) {
-    document.getElementById("kpiMaximVal").textContent = fmtMoney(mDebt.val, false) + " ₽";
+    var mNum = parseNum(mDebt.val);
+    var mLbl = document.getElementById("kpiMaximLbl");
+    var mVal = document.getElementById("kpiMaximVal");
+    if (mNum !== null && mNum < 0) {
+      if (mLbl) mLbl.textContent = "Долг Максима (к удержанию в следующий раз)";
+      mVal.textContent = fmtMoney(Math.abs(mNum), false) + " ₽";
+      mVal.className = "val warn";
+    } else {
+      if (mLbl) mLbl.textContent = "Компания должна выдать Максиму";
+      mVal.textContent = fmtMoney(mDebt.val, false) + " ₽";
+      mVal.className = "val";
+    }
     document.getElementById("kpiMaximSub").textContent = mDebt.note || "";
   }
 
@@ -360,8 +415,16 @@ function renderReport(payload) {
       else if (numS < 0) clsS += " minus";
     }
     var isSporno = mr.note.indexOf("СПОРНО") === 0;
-    var cleanNote = isSporno ? mr.note.replace(/^СПОРНО:\s*/i, "") : mr.note;
-    var tagHtml = isSporno ? '<span class="tag">СПОРНО</span>' : "";
+    var isDebt = mr.note.indexOf("ДОЛГ МАКСИМА") === 0;
+    var cleanNote = mr.note;
+    var tagHtml = "";
+    if (isSporno) {
+      cleanNote = mr.note.replace(/^СПОРНО:\s*/i, "");
+      tagHtml = '<span class="tag">СПОРНО</span>';
+    } else if (isDebt) {
+      cleanNote = mr.note.replace(/^ДОЛГ МАКСИМА:\s*/i, "");
+      tagHtml = '<span class="tag debt">ДОЛГ МАКСИМА</span>';
+    }
     var opTextM = isSumM ? esc(mr.d) : esc(mr.op);
     var noteHtmlM = cleanNote ? ' <span class="note">· ' + esc(cleanNote) + "</span>" : "";
     htmlM += "<tr" + (isSumM ? ' class="sum"' : "") + ">" +
@@ -396,18 +459,14 @@ function renderReport(payload) {
   zoomSheet();
 }
 
-function loadFromGateway(forcePrompt) {
-  var pass = "";
-  try { pass = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
-
-  if (!pass || forcePrompt) {
-    var entered = window.prompt("Введите пароль доступа к отчёту «Трактор и Максим»:", pass);
-    if (entered === null) return;
-    pass = entered.trim();
-    if (!pass) {
-      setStatus("err", "Пароль не введён");
-      return;
-    }
+function loadFromGateway(passOverride) {
+  var pass = passOverride != null ? String(passOverride).trim() : "";
+  if (!pass) {
+    try { pass = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
+  }
+  if (!pass) {
+    openPassModal();
+    return;
   }
 
   var btn = document.getElementById("btnRefresh");
@@ -494,7 +553,28 @@ function loadFromGateway(forcePrompt) {
 }
 
 document.getElementById("btnRefresh").addEventListener("click", function() {
-  loadFromGateway(true);
+  openPassModal();
+});
+
+document.getElementById("btnPassCancel").addEventListener("click", closePassModal);
+
+document.getElementById("passModal").addEventListener("click", function(e) {
+  if (e.target === this) closePassModal();
+});
+
+document.getElementById("passForm").addEventListener("submit", function(e) {
+  e.preventDefault();
+  var val = (document.getElementById("passInput").value || "").trim();
+  if (!val) {
+    setStatus("err", "Пароль не введён");
+    return;
+  }
+  closePassModal();
+  loadFromGateway(val);
+});
+
+document.addEventListener("keydown", function(e) {
+  if (e.key === "Escape") closePassModal();
 });
 
 window.addEventListener("resize", zoomSheet);
@@ -502,7 +582,7 @@ window.addEventListener("load", function() {
   zoomSheet();
   var saved = "";
   try { saved = sessionStorage.getItem(SESSION_KEY) || ""; } catch (e) {}
-  if (saved) loadFromGateway(false);
+  if (saved) loadFromGateway(saved);
 });
 </script>
 </body>
